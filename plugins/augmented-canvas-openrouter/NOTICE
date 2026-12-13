@@ -1,0 +1,25 @@
+Augmented Canvas (OpenRouter)
+=============================
+
+This plugin is a fork of "Obsidian Augmented Canvas" by MetaCorp
+(https://github.com/MetaCorp/obsidian-augmented-canvas), pinned to tag 0.1.20.
+
+Upstream source: MIT License, Copyright (c) 2024 Léopold Szabatura.
+The upstream MIT license text is kept verbatim in LICENSE.
+
+Changes in this fork
+--------------------
+- Native OpenAI-compatible OpenRouter transport (src/llm/openrouterClient.ts):
+  Obsidian requestUrl for non-streaming, fetch + ReadableStream for SSE.
+  The `openai` runtime dependency is removed.
+- Privacy-hardened defaults (src/settings/defaults.ts): preview before send,
+  OpenRouter zero data retention (provider.data_collection=deny,
+  provider.zdr=true), folder and vault-wide context opt-in only, redacted
+  logging.
+- Native token estimation and prompt search replace js-tiktoken and fuse.js.
+- Removed website scraping, YouTube caption scraping and image generation
+  commands, actions and their settings.
+- Distinct manifest identity: id `augmented-canvas-openrouter`,
+  name `Augmented Canvas (OpenRouter)`.
+
+The upstream MIT copyright notice and permission notice apply to this fork.

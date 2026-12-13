@@ -1,0 +1,7 @@
+tests
+dist
+node_modules
+.git
+*.tgz
+README.md
+scripts
