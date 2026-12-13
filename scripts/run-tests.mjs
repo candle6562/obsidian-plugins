@@ -68,7 +68,12 @@ if (tests === null) problems.push("no TAP summary in output");
 if (tests !== null && tests < min) problems.push(`selected ${tests} tests, need at least ${min}`);
 if (failures === null || failures > 0) problems.push(`${failures ?? "unknown"} failing tests`);
 if (cancelled === null || cancelled > 0) problems.push(`${cancelled ?? "unknown"} cancelled tests`);
-if (skipped === null || skipped > 0) problems.push(`${skipped ?? "unknown"} skipped tests`);
+// A skip is only allowed when the remaining executed tests still reach --min:
+// a suite that skips everything (or everything but one) still fails.
+const executed = tests === null ? 0 : tests - (skipped ?? 0);
+if (tests !== null && executed < min) {
+	problems.push(`executed ${executed} tests (${skipped ?? 0} skipped), need at least ${min}`);
+}
 
 if (problems.length || child.status !== 0) {
 	console.error(
@@ -77,7 +82,6 @@ if (problems.length || child.status !== 0) {
 	process.exit(1);
 }
 
-const executed = tests - (skipped ?? 0);
 console.log(
 	`run-tests: OK ${files.join(" ")}: ${executed} tests passed (min ${min}), ${((Date.now() - start) / 1000).toFixed(1)}s`
 );

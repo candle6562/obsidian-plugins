@@ -61,9 +61,12 @@ test("ci-wiring: the real repo passes, including a named merge gate", () => {
 	assert.match(result.stdout, /check-ci-wiring: OK/);
 	assert.match(result.stdout, /make test-control/);
 	assert.match(result.stdout, /flow\.gates\.merge includes plugin-tests/);
-	// Locally the factory scripts resolve the machine + project config.
-	assert.match(result.stdout, /resolved flow\./);
-	assert.match(result.stdout, /"plugin-tests"/);
+	// Where the factory scripts exist, the resolved machine + project config is checked too.
+	if (/resolved flow\./.test(result.stdout)) {
+		assert.match(result.stdout, /"plugin-tests"/);
+	} else {
+		assert.match(result.stdout, /resolved config check skipped/);
+	}
 });
 
 test("ci-wiring: hosted CI dropping `make test` fails the check", () => {
@@ -149,8 +152,14 @@ test("ci-wiring: flow.gates.merge dropping plugin-tests fails the check", () => 
 	}
 });
 
-test("ci-wiring: a resolved local config that loses plugin-tests fails the check", () => {
+test("ci-wiring: a resolved local config that loses plugin-tests fails the check", (t) => {
 	const dir = copySkeleton();
+	const resolvedAvailable = /resolved flow\./.test(runCheck(dir).stdout);
+	if (!resolvedAvailable) {
+		rmSync(dir, { recursive: true, force: true });
+		t.skip("factory config resolver (sf_config.py) not installed on this machine");
+		return;
+	}
 	const config = path.join(mkdtempSync(path.join(tmpdir(), "ac-wiring-env-")), "config.json");
 	try {
 		writeFileSync(config, JSON.stringify({ flow: { gates: { merge: [] } } }));

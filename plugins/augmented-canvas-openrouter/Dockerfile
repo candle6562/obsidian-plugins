@@ -17,11 +17,11 @@ COPY src ./src
 # Supply-chain gates run inside the disposable container, before the bundle.
 RUN npm audit --omit=dev
 RUN npm ls --all
-RUN npm run build
+RUN OUT_DIR=/out npm run build
 
 # Install artifacts: exactly main.js, manifest.json, styles.css and SHA256SUMS.
-RUN mkdir -p /out \
- && cp main.js manifest.json styles.css /out/ \
+# esbuild (OUT_DIR=/out) already wrote main.js; add the static install files.
+RUN cp manifest.json styles.css /out/ \
  && cd /out \
  && sha256sum main.js manifest.json styles.css > SHA256SUMS
 

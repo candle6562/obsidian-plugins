@@ -13,8 +13,7 @@ const prod = process.argv[2] === "production";
 const outdir = process.env.OUT_DIR || "dist/augmented-canvas-openrouter";
 mkdirSync(outdir, { recursive: true });
 
-esbuild
-	.build({
+const options = {
 		banner: { js: banner },
 		entryPoints: ["src/AugmentedCanvasPlugin.ts"],
 		bundle: true,
@@ -35,12 +34,17 @@ esbuild
 			...builtinModules,
 		],
 		format: "cjs",
-		watch: !prod,
 		target: "es2018",
 		logLevel: "info",
 		sourcemap: false,
 		treeShaking: true,
 		outfile: `${outdir}/main.js`,
 		loader: { ".txt": "text" },
-	})
-	.catch(() => process.exit(1));
+};
+
+if (prod) {
+	await esbuild.build(options);
+} else {
+	const context = await esbuild.context(options);
+	await context.watch();
+}
