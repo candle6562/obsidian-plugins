@@ -1,0 +1,16 @@
+{
+  "flow": {
+    "checks": {
+      "plugin-tests": {
+        "run": "make test",
+        "about": "All added plugin suites (control, client, privacy, supply-chain, isolated-build, ci-wiring) selected explicitly; zero executed tests fails.",
+        "timeout": 900
+      }
+    },
+    "gates": {
+      "merge": [
+        "plugin-tests"
+      ]
+    }
+  }
+}

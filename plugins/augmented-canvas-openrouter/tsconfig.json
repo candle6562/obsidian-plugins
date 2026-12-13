@@ -1,0 +1,19 @@
+{
+	"compilerOptions": {
+		"baseUrl": ".",
+		"inlineSourceMap": false,
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"target": "ES2018",
+		"allowJs": true,
+		"noImplicitAny": true,
+		"importHelpers": true,
+		"isolatedModules": true,
+		"strictNullChecks": true,
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+		"skipLibCheck": true,
+		"lib": ["DOM", "ES2020"]
+	},
+	"include": ["src/**/*.ts", "tests/**/*.ts"]
+}

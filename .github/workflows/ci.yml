@@ -1,20 +1,17 @@
 name: CI
+
 on: [push, pull_request]
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run tests when present
-        run: |
-          if [ -f Makefile ] && grep -Eq '^test:' Makefile; then
-            make test
-          elif [ -f package.json ] && node -e 'process.exit(require("./package.json").scripts?.test ? 0 : 1)'; then
-            if [ -f package-lock.json ]; then npm ci; else npm install; fi
-            npm test
-          elif [ -d tests ]; then
-            python3 -m unittest discover -s tests
-          else
-            echo "No recognized tests yet."
-          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.20.0"
+      - name: Run all plugin suites
+        run: make test
