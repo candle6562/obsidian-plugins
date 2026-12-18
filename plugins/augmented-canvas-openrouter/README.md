@@ -104,3 +104,90 @@ scripts/build-isolated.sh --out /tmp/build-a
 scripts/build-isolated.sh --out /tmp/build-b
 sha256sum /tmp/build-a/* /tmp/build-b/*
 ```
+
+## Updates on macOS
+
+macOS can check for, install and roll back signed public releases without BRAT
+or a GitHub login. Nothing runs in the background: the updater only acts when
+you click **Check for updates** in the plugin settings.
+
+- **Check for updates** queries the fixed public GitHub Releases API
+  (`api.github.com/repos/candle6562/obsidian-plugins`), metadata only, with no
+  credentials and no CLI. It shows the installed and newer stable version and
+  the release notes, marked as unverified and rendered as escaped plain text
+  (no HTML, no remote images).
+- **Install vX.Y.Z** pins the reviewed release ID and asset IDs, re-checks them,
+  downloads `main.js`, `manifest.json`, `styles.css`, `SHA256SUMS` and
+  `SHA256SUMS.sig` with size and time limits, and verifies the Ed25519
+  signature, exact hashes, plugin id, tag/version, downgrade and
+  `minAppVersion` **before** touching any installed file.
+- **Cancel** (or GitHub being unavailable / rate limited, or no newer stable
+  release) changes nothing and the settings page explains the outcome.
+- **Restore backup** is offline and restores the previous three files without
+  touching `data.json` or your notes.
+
+Only `main.js`, `manifest.json` and `styles.css` are ever replaced. `data.json`
+and vault notes are preserved.
+
+### Manual bootstrap
+
+The first updater build must be installed by hand (download the three install
+files plus `SHA256SUMS` and `SHA256SUMS.sig` from the release page):
+
+1. Download `main.js`, `manifest.json`, `styles.css`, `SHA256SUMS` and
+   `SHA256SUMS.sig`.
+2. Verify `sha256sum -c SHA256SUMS` in the download folder.
+3. Copy those three files into
+   `<Vault>/.obsidian/plugins/augmented-canvas-openrouter/`.
+4. Restart Obsidian and open Settings → Augmented Canvas (OpenRouter) →
+   **Updates (macOS)**.
+
+### Key provisioning (release owner)
+
+- The Ed25519 signing key is held as `RELEASE_SIGNING_KEY` in the protected
+  GitHub environment `release-signing`; its public key is pinned in
+  `src/updates/verify.ts` as `PINNED_UPDATE_PUBLIC_KEY_PEM`. Never commit or
+  print the private key.
+- The release workflow runs tests and the isolated build first, then a separate
+  `release-signing` job signs `SHA256SUMS` into `SHA256SUMS.sig` using built-in
+  Node crypto. The private key never reaches builds, dependency installation or
+  pull requests. Tests use disposable keys only.
+
+### Restart and Sync precautions
+
+- After Install or Restore, restart Obsidian to activate the change.
+- Backups and the recovery journal live outside the vault and outside Sync
+  (`~/Library/Application Support/augmented-canvas-openrouter-updates/...` on
+  macOS).
+- Pause Obsidian Sync (or any file sync) while installing or restoring. Sync is
+  not transactional and may propagate the three replaced files; it never holds
+  `data.json`.
+- The updater refuses symlinked plugin folders/files, concurrent installs and
+  files that changed on disk since backup.
+
+### Recovery
+
+- **Restore backup** in the settings tab restores the latest local backup
+  offline.
+- If a write fails midway the updater restores the prior three files
+  automatically. If restoration is blocked, the message prints the backup
+  folder and manual steps: copy `main.js`, `manifest.json` and `styles.css`
+  from `<backup>/prior/` into the plugin folder, leave `data.json` alone, and
+  restart Obsidian.
+
+### Real Mac proof (separate from simulated tests)
+
+The automated suites use disposable Ed25519 keys, a mock GitHub transport and
+simulated faults. After changing updater code, prove it on a real Mac with a
+disposable vault:
+
+1. Create a throwaway vault, install the current release manually, and add a
+   test note and API settings.
+2. Publish a signed test tag (or point a disposable key at a test release),
+   click **Check for updates**, review notes, click **Install**.
+3. Confirm only `main.js`, `manifest.json` and `styles.css` changed,
+   `data.json` and the note are untouched, and the backup exists outside the
+   vault; restart Obsidian and confirm the new version is active.
+4. Click **Restore backup**, restart, and confirm the previous version is back.
+5. Record the vault path, commit SHA, release tag and observed versions in the
+   PR evidence; do not rely on the simulated suites for the real-vault step.

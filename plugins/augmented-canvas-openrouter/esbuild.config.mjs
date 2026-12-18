@@ -32,6 +32,7 @@ const options = {
 			"@lezer/highlight",
 			"@lezer/lr",
 			...builtinModules,
+			...builtinModules.map((name) => `node:${name}`),
 		],
 		format: "cjs",
 		target: "es2018",

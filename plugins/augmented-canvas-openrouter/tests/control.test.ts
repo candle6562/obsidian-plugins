@@ -109,6 +109,7 @@ const ALLOWED_FILES = [
 	"scripts/build-isolated.sh",
 	"scripts/check-ci-wiring.mjs",
 	"scripts/run-tests.mjs",
+	"scripts/sign-checksums.mjs",
 ];
 const ALLOWED_DIRS = ["plugins/augmented-canvas-openrouter"];
 const IGNORED = new Set([".git", ".sf-hooks", "evidence", "node_modules", "dist"]);

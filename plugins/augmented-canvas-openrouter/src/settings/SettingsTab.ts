@@ -2,6 +2,7 @@ import {
 	App,
 	ButtonComponent,
 	Notice,
+	Platform,
 	PluginSettingTab,
 	Setting,
 	TextAreaComponent,
@@ -302,6 +303,97 @@ export class SettingsTab extends PluginSettingTab {
 						}
 					})
 			);
+
+		this.displayUpdatesSettings(containerEl);
+	}
+
+	displayUpdatesSettings(containerEl: HTMLElement): void {
+		containerEl.createEl("h2", { text: "Updates (macOS)" });
+
+		containerEl.createEl("p", {
+			cls: "augmented-canvas-update-status",
+			text:
+				this.plugin.updateMessage ||
+				"Updates are checked only when you click Check for updates. Nothing runs in the background.",
+		});
+
+		const isMac = Platform.isMacOS;
+		if (!isMac) {
+			containerEl.createEl("p", {
+				cls: "augmented-canvas-update-platform",
+				text: "In-app update checks, installation and rollback are macOS only. On other platforms, update manually from a release. No network request is made.",
+			});
+		}
+
+		new Setting(containerEl)
+			.setName("Check for updates")
+			.setDesc(
+				isMac
+					? "Queries the public GitHub Releases API for this repository (no login, no BRAT). Metadata only: shows installed and newer stable versions and release notes before you choose Install or Cancel."
+					: "Disabled on this platform. No update check runs."
+			)
+			.addButton((button) => {
+				button
+					.setButtonText("Check for updates")
+					.setDisabled(this.plugin.updateBusy || !isMac)
+					.onClick(async () => {
+						await this.plugin.checkForUpdates();
+						this.display();
+					});
+			});
+
+		const plan = this.plugin.updatePlan;
+		if (plan) {
+			containerEl.createEl("p", {
+				cls: "augmented-canvas-update-versions",
+				text: `Installed ${plan.installedVersion} \u2192 ${plan.version} (${plan.tag}). Release notes are unverified and shown as plain text:`,
+			});
+			// Notes are untrusted: sanitized plain text only, never innerHTML or
+			// markdown rendering, so no remote images or markup load.
+			containerEl.createEl("pre", {
+				cls: "augmented-canvas-update-notes",
+				text: plan.notesText,
+			});
+			new Setting(containerEl)
+				.setName(`Install v${plan.version}`)
+				.setDesc(
+					"Downloads the pinned assets, verifies the Ed25519 signature and hashes, backs up the current files outside Sync, then replaces only main.js, manifest.json and styles.css."
+				)
+				.addButton((button) => {
+					button
+						.setButtonText("Install")
+						.setCta()
+						.setDisabled(this.plugin.updateBusy)
+						.onClick(async () => {
+							await this.plugin.installReviewedUpdate();
+							this.display();
+						});
+				})
+				.addButton((button) => {
+					button
+						.setButtonText("Cancel")
+						.setDisabled(this.plugin.updateBusy)
+						.onClick(() => {
+							this.plugin.cancelReviewedUpdate();
+							this.display();
+						});
+				});
+		}
+
+		new Setting(containerEl)
+			.setName("Restore previous version")
+			.setDesc(
+				"Offline restore of the last backup kept outside your vault (in Application Support, not Sync). Replaces only main.js, manifest.json and styles.css; never touches data.json or your notes."
+			)
+			.addButton((button) => {
+				button
+					.setButtonText("Restore backup")
+					.setDisabled(this.plugin.updateBusy || !isMac)
+					.onClick(async () => {
+						await this.plugin.rollbackUpdate();
+						this.display();
+					});
+			});
 	}
 
 	displaySystemPromptsSettings(containerEl: HTMLElement): void {

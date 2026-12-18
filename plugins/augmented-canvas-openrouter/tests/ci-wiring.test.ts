@@ -60,6 +60,7 @@ test("ci-wiring: the real repo passes, including a named merge gate", () => {
 	assert.equal(result.status, 0, result.stderr);
 	assert.match(result.stdout, /check-ci-wiring: OK/);
 	assert.match(result.stdout, /make test-control/);
+	assert.match(result.stdout, /make test-updates/);
 	assert.match(result.stdout, /flow\.gates\.merge includes plugin-tests/);
 	// Where the factory scripts exist, the resolved machine + project config is checked too.
 	if (/resolved flow\./.test(result.stdout)) {
@@ -184,6 +185,59 @@ test("ci-wiring: the release workflow dropping an install file fails the check",
 	}
 });
 
+test("ci-wiring: the Makefile dropping test-updates from `test` fails the check", () => {
+	const dir = copySkeleton();
+	try {
+		mutate(dir, "Makefile", " test-updates", "");
+		const result = runCheck(dir);
+		assert.notEqual(result.status, 0);
+		assert.match(result.stderr, /Makefile `test` does not select test-updates/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("ci-wiring: removing the protected release-signing job fails the check", () => {
+	const dir = copySkeleton();
+	try {
+		mutate(dir, ".github/workflows/release.yml", "    environment: release-signing\n", "");
+		const result = runCheck(dir);
+		assert.notEqual(result.status, 0);
+		assert.match(result.stderr, /no signing job with `environment: release-signing`/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("ci-wiring: leaking RELEASE_SIGNING_KEY into the build job fails the check", () => {
+	const dir = copySkeleton();
+	try {
+		mutate(
+			dir,
+			".github/workflows/release.yml",
+			"      - name: Run all plugin suites\n",
+			"      - name: Run all plugin suites\n        env:\n          RELEASE_SIGNING_KEY: leaked\n"
+		);
+		const result = runCheck(dir);
+		assert.notEqual(result.status, 0);
+		assert.match(result.stderr, /RELEASE_SIGNING_KEY must not be referenced outside the signing job/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("ci-wiring: dropping the SHA256SUMS.sig upload fails the check", () => {
+	const dir = copySkeleton();
+	try {
+		mutate(dir, ".github/workflows/release.yml", "signed/SHA256SUMS.sig", "signed/ignored.bin");
+		const result = runCheck(dir);
+		assert.notEqual(result.status, 0);
+		assert.match(result.stderr, /signing job does not produce\/attach SHA256SUMS\.sig/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 test("ci-wiring: CI is wired the way the repo claims", () => {
 	const ci = readRepo(".github/workflows/ci.yml");
 	assert.match(ci, /^\s*run:\s*make test\s*$/m);
@@ -199,10 +253,16 @@ test("ci-wiring: CI is wired the way the repo claims", () => {
 		"test-supply-chain",
 		"test-isolated-build",
 		"test-ci-wiring",
+		"test-updates",
 	]) {
 		assert.ok(makefile.includes(suite), `Makefile missing ${suite}`);
 	}
 	assert.match(pluginReadme(), /build-isolated/);
+	assert.match(pluginReadme(), /Check for updates/);
+	assert.match(pluginReadme(), /Sync/);
+	assert.match(pluginReadme(), /RELEASE_SIGNING_KEY/);
+	assert.match(release, /environment: release-signing/);
+	assert.match(ci, /^((?!RELEASE_SIGNING_KEY).)*$/s, "CI must never reference the signing key");
 });
 
 function pluginReadme(): string {

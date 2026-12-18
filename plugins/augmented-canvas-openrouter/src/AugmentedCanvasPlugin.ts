@@ -2,6 +2,7 @@ import {
 	CanvasView,
 	ItemView,
 	Plugin,
+	requestUrl,
 	TFolder,
 	setIcon,
 	setTooltip,
@@ -30,15 +31,54 @@ import { initLogDebug } from "./logDebug";
 import FolderSuggestModal from "./modals/FolderSuggestModal";
 import { insertSystemPrompt } from "./actions/commands/insertSystemPrompt";
 import { runPromptFolder } from "./actions/commands/runPromptFolder";
+import { Notice, Platform, apiVersion } from "obsidian";
+import type { InstallResult } from "./updates/updater.ts";
+import type { ReviewPlan } from "./updates/release.ts";
+import type { TransportRequest, TransportResponse, UpdateTransport } from "./updates/transport.ts";
 
 // @ts-expect-error
 import promptsCsvText from "./data/prompts.csv.txt";
+
+function createObsidianUpdateTransport(): UpdateTransport {
+	return async (request: TransportRequest): Promise<TransportResponse> => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			const response = await Promise.race([
+				requestUrl({
+					url: request.url,
+					method: "GET",
+					headers: request.headers,
+					throw: false,
+				}),
+				new Promise<never>((_, reject) => {
+					timer = setTimeout(
+						() => reject(new Error("update request timed out")),
+						request.timeoutMs
+					);
+				}),
+			]);
+			const bytes = new Uint8Array(response.arrayBuffer);
+			if (bytes.byteLength > request.maxBytes) {
+				throw new Error("response too large");
+			}
+			return { status: response.status, headers: response.headers, bytes };
+		} finally {
+			if (timer) clearTimeout(timer);
+		}
+	};
+}
 
 export default class AugmentedCanvasPlugin extends Plugin {
 	triggerByPlugin = false;
 	patchSucceed = false;
 
 	settings: AugmentedCanvasSettings;
+
+	// Updates are manual only: these fields are set by a click in the settings
+	// tab. Nothing on load, note change or a timer calls the updater.
+	updateMessage = "";
+	updatePlan: ReviewPlan | null = null;
+	updateBusy = false;
 
 	async onload() {
 		await this.loadSettings();
@@ -59,6 +99,107 @@ export default class AugmentedCanvasPlugin extends Plugin {
 
 	onunload() {
 		// Nothing registered outside this.register*; Obsidian cleans those up.
+	}
+
+	async getUpdateUpdater() {
+		// Loaded only on an explicit macOS action, so non-macOS/mobile never
+		// touches Node modules and nothing runs on load.
+		const { createUpdater } = await import("./updates/updater.ts");
+		const { defaultBackupRoot } = await import("./updates/storage.ts");
+		const vaultPath = (this.app.vault.adapter as any).getBasePath?.() || "";
+		return createUpdater({
+			platform: Platform.isMacOS ? "darwin" : "unsupported",
+			installedVersion: this.manifest.version,
+			appVersion: apiVersion,
+			pluginDir:
+				vaultPath + "/.obsidian/plugins/augmented-canvas-openrouter",
+			vaultPath,
+			backupRoot: vaultPath ? defaultBackupRoot(vaultPath) : undefined,
+			transport: createObsidianUpdateTransport(),
+		});
+	}
+
+	async checkForUpdates(): Promise<void> {
+		if (this.updateBusy) return;
+		if (!Platform.isMacOS) {
+			this.updatePlan = null;
+			this.updateMessage =
+				"In-app updates are macOS only. Install releases manually; no files were changed.";
+			return;
+		}
+		this.updateBusy = true;
+		this.updateMessage = "Checking GitHub Releases (metadata only)…";
+		try {
+			const result = await (await this.getUpdateUpdater()).check();
+			this.updateMessage = result.message;
+			this.updatePlan =
+				result.kind === "update-available" ? result.plan : null;
+		} catch (error) {
+			this.updatePlan = null;
+			this.updateMessage = `Update check failed: ${
+				error instanceof Error ? error.message : String(error)
+			}. No files were changed.`;
+		} finally {
+			this.updateBusy = false;
+		}
+	}
+
+	async installReviewedUpdate(): Promise<InstallResult> {
+		if (this.updateBusy || !this.updatePlan) {
+			return { kind: "stopped", message: "No reviewed update to install." };
+		}
+		this.updateBusy = true;
+		try {
+			const result = await (await this.getUpdateUpdater()).install(
+				this.updatePlan,
+				{ approved: true }
+			);
+			this.updateMessage = result.manualRecovery
+				? `${result.message}\n${result.manualRecovery}`
+				: result.message;
+			if (result.kind === "installed") {
+				this.updatePlan = null;
+				new Notice(
+					"Update installed. Restart Obsidian to activate it."
+				);
+			} else if (result.reviewAgain) {
+				this.updatePlan = null;
+			}
+			return result;
+		} finally {
+			this.updateBusy = false;
+		}
+	}
+
+	cancelReviewedUpdate(): void {
+		this.updatePlan = null;
+		this.updateMessage =
+			"Install cancelled. No installed file was changed.";
+	}
+
+	async rollbackUpdate(): Promise<void> {
+		if (this.updateBusy) return;
+		if (!Platform.isMacOS) {
+			this.updateMessage =
+				"In-app rollback is macOS only. Restore files manually; no files were changed.";
+			return;
+		}
+		this.updateBusy = true;
+		try {
+			const result = await (await this.getUpdateUpdater()).rollback();
+			this.updateMessage = result.message;
+			if (result.kind === "restored") {
+				new Notice(
+					"Previous plugin files restored. Restart Obsidian to apply."
+				);
+			}
+		} catch (error) {
+			this.updateMessage = `Rollback failed: ${
+				error instanceof Error ? error.message : String(error)
+			}. Your backup is still on disk.`;
+		} finally {
+			this.updateBusy = false;
+		}
 	}
 
 	async loadSettings() {
