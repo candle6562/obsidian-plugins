@@ -15,7 +15,7 @@ make test
 ```
 
 Runs every suite explicitly (control, client, privacy, supply-chain,
-isolated-build, ci-wiring, updates). `make test-updates` runs the Mac signed
+isolated-build, ci-wiring, updates, socratic, importer, critic-and-cards). `make test-updates` runs the Mac signed
 updater suite alone (mock GitHub transport, disposable Ed25519 keys). Each suite goes through `scripts/run-tests.mjs`,
 which fails when a suite selects or executes zero tests, skips a test, or fails.
 `scripts/check-ci-wiring.mjs` re-checks the hosted CI workflow, the release

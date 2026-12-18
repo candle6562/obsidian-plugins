@@ -7,6 +7,7 @@ export {
 } from "./defaults.ts";
 export type {
 	AugmentedCanvasSettings,
+	MarginCriticMode,
 	SystemPrompt,
 } from "./defaults.ts";
 

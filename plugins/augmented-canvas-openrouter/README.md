@@ -23,9 +23,40 @@ plugins can be installed side by side without overwriting each other.
 - Insert relevant questions from recently modified notes (opt-in, off by
   default).
 - Insert a system prompt into the canvas.
+- **Socratic Tutor (live Canvas skill tree)**: diagnostic placement → 0–5 Mastery Heatmap subskill branches, always-visible card action buttons, top-right status badges, Red Misconception side-nodes, non-Socratic Tangent Forks, converging Boss Node final assessment, 1-click Distill Branch → Permanent Vault Note, and CLI-compatible `save state` / `resume from:`.
+- **Conversation-to-Canvas-Tree Importer**: paste any transcript (ChatGPT, Claude, Codex, Pi, Markdown, or JSON) or pick one vault `.md` note to auto-generate a non-overlapping Topic Tree or live-resumable Socratic Skill Tree.
+- **Live Margin Critic (opt-in card trigger)**: off by default; when enabled for a canvas, reviews finished cards after blur + debounce, stays silent (`✓ Checked · Silent`) on solid notes, and spawns a right-side commentary card when it disagrees or spots a deeper angle.
+- **Quick Guide**: click **`? Guide`** in the top-right of any Canvas (or **Settings → Open Quick Guide**, or Command Palette → `Open Quick Guide`).
 
 It no longer ships website scraping, YouTube caption scraping or image
 generation, and has no `openai` SDK dependency.
+
+## Quick Guide: Socratic Tutor, Importer & Live Margin Critic
+
+### Socratic Tutor (Canvas Skill Tree)
+
+1. Open a Canvas and run **Command Palette → `Socratic Tutor: Start or resume session`** (or click the graduation-cap icon on any card).
+2. Answer 3–5 diagnostic questions one at a time using the bottom **`Reply`** and **`Evaluate`** buttons on each card.
+3. After placement, the **Skill Map hub card** renders your 0–5 mastery bars (`████░░░░░░`) and fans out color-coded subskill branches beneath it:
+   - `0` neutral (unaware) · `1` red · `2` orange · `3` yellow · `4` cyan (independent) · `5` green (mastery)
+4. Use the always-visible bottom buttons directly on cards:
+   - **Tutor cards**: `Reply`, `Just tell me` (one-turn override without unearned level-up), `↗ Tangent` (dashed-blue non-Socratic side exploration).
+   - **Answer cards**: `Evaluate`, `Harder`, `Easier`.
+   - **Red Misconception cards** (auto-forked on errors): `↻ Re-test` or `Resolved`.
+   - **Subskill branch cards**: `Continue branch` or `↗ Distill → Note` (synthesizes the branch into a permanent Markdown note in your configured folder).
+   - **Skill Map hub**: `★ Final Exam` (unlocks once all subskills reach target mastery, spawning the converging Boss Node), `! Drill Misconceptions`, `↻ Spaced Review`, and `Save State` (interoperable with CLI `socratic-tutor`).
+
+### Import Conversation → Canvas Tree
+
+1. Open a Canvas and run **Command Palette → `Import conversation to Canvas tree`**.
+2. Paste a raw transcript or choose one Markdown note from your vault.
+3. Pick **Topic & Branch Tree** (themes, insights, decisions, open questions) or **Socratic Skill Tree (resumable 0–5 mastery)**. Large conversations are automatically chunked along turn boundaries and laid out without overlapping cards.
+
+### Live Margin Critic (Opt-In Card Trigger)
+
+- **Off by default** everywhere for privacy and token control.
+- Toggle per canvas with **Command Palette → `Margin Critic: Toggle live commentary on this canvas`** (or click the floating `● Margin Critic: ON` pill to pause), or enable globally in Settings.
+- Configure **Intervention mode** (`Disagree only`, `Disagree or deepen`, or `Always comment`), **Debounce (ms)**, **Minimum note length**, **Fast model override**, **Silent badge**, and **Preview bypass** in Settings → **Live Margin Critic**.
 
 ## Privacy defaults
 

@@ -2,11 +2,11 @@ SHELL := /bin/bash
 PLUGIN := plugins/augmented-canvas-openrouter
 RUN := node scripts/run-tests.mjs
 
-.PHONY: test test-control test-client test-privacy test-supply-chain test-isolated-build test-ci-wiring test-updates build isolated-build clean
+.PHONY: test test-control test-client test-privacy test-supply-chain test-isolated-build test-ci-wiring test-updates test-socratic test-importer test-critic-and-cards build isolated-build clean
 
 # Every added suite is selected explicitly; scripts/run-tests.mjs fails on zero
 # executed tests, skips or failures.
-test: test-control test-client test-privacy test-supply-chain test-isolated-build test-ci-wiring test-updates
+test: test-control test-client test-privacy test-supply-chain test-isolated-build test-ci-wiring test-updates test-socratic test-importer test-critic-and-cards
 
 test-control:
 	$(RUN) --min 8 $(PLUGIN)/tests/control.test.ts
@@ -30,6 +30,15 @@ test-ci-wiring:
 
 test-updates:
 	$(RUN) --min 40 $(PLUGIN)/tests/updates.test.ts
+
+test-socratic:
+	$(RUN) --min 10 $(PLUGIN)/tests/socratic.test.ts
+
+test-importer:
+	$(RUN) --min 9 $(PLUGIN)/tests/importer.test.ts
+
+test-critic-and-cards:
+	$(RUN) --min 7 $(PLUGIN)/tests/critic-and-cards.test.ts
 
 build:
 	cd $(PLUGIN) && npm ci --ignore-scripts && npm run build

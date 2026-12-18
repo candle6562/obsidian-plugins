@@ -304,7 +304,299 @@ export class SettingsTab extends PluginSettingTab {
 					})
 			);
 
+		this.displaySocraticAndCriticSettings(containerEl);
 		this.displayUpdatesSettings(containerEl);
+	}
+
+	displaySocraticAndCriticSettings(containerEl: HTMLElement): void {
+		containerEl.createEl("h2", { text: "Socratic Tutor & Canvas Cards" });
+
+		new Setting(containerEl)
+			.setName("Quick Guide")
+			.setDesc(
+				"Open the built-in cheat sheet for the Socratic Tutor, Conversation Importer, Live Margin Critic, and mastery badge colors."
+			)
+			.addButton((btn) =>
+				btn.setButtonText("Open Quick Guide").onClick(() => {
+					this.plugin.openQuickGuide();
+				})
+			);
+
+		new Setting(containerEl)
+			.setName('Show "? Guide" button on Canvas')
+			.setDesc(
+				'Display a compact "? Guide" button in the top-right corner of open canvases for quick reference.'
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showCanvasHelpButton)
+					.onChange(async (value) => {
+						this.plugin.settings.showCanvasHelpButton = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshCanvasDecorations();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Top-right card status badges")
+			.setDesc(
+				"Display compact pill labels in the top-right corner of Socratic, imported, and Margin Critic cards (stored in canvas metadata without modifying your note text)."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showCardBadges)
+					.onChange(async (value) => {
+						this.plugin.settings.showCardBadges = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshCanvasDecorations();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Always-visible card action buttons")
+			.setDesc(
+				"Show quick action buttons (Reply, Evaluate, Tangent, Distill, Dismiss, etc.) directly along the bottom of Socratic and Margin Critic cards."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showCardActionButtons)
+					.onChange(async (value) => {
+						this.plugin.settings.showCardActionButtons = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshCanvasDecorations();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Default Socratic mastery target")
+			.setDesc(
+				"4/5 = independent application; 5/5 = full mastery (edge cases + able to teach)."
+			)
+			.addDropdown((dd) =>
+				dd
+					.addOption("4", "4/5 — Independent (default)")
+					.addOption("5", "5/5 — Full mastery")
+					.setValue(String(this.plugin.settings.socraticDefaultTargetLevel))
+					.onChange(async (value) => {
+						this.plugin.settings.socraticDefaultTargetLevel =
+							value === "5" ? 5 : 4;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Mastery Heatmap colors (0–5)")
+			.setDesc(
+				"Color-code Socratic subskill branch cards by mastery level (neutral → red → orange → yellow → cyan → green) so zooming out reveals weak vs. fluent branches."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.socraticMasteryHeatmap)
+					.onChange(async (value) => {
+						this.plugin.settings.socraticMasteryHeatmap = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Red Misconception side-nodes")
+			.setDesc(
+				"Automatically fork a red callout card to the right whenever the tutor spots a misconception, with one-click Re-test and Resolved buttons."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.socraticMisconceptionNodes)
+					.onChange(async (value) => {
+						this.plugin.settings.socraticMisconceptionNodes = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshCanvasDecorations();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Tangent Fork (non-Socratic side exploration)")
+			.setDesc(
+				"Allow forking a dashed blue side-branch for direct Q&A curiosities without breaking Socratic flow or mastery scoring."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.socraticTangentFork)
+					.onChange(async (value) => {
+						this.plugin.settings.socraticTangentFork = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshCanvasDecorations();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Converging Boss Node Final Assessment")
+			.setDesc(
+				"Unlock a converging Final Exam card wired from every subskill branch once all subskills reach target mastery."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.socraticBossNode)
+					.onChange(async (value) => {
+						this.plugin.settings.socraticBossNode = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshCanvasDecorations();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Distill Branch → Permanent Vault Note")
+			.setDesc(
+				"Show a button on subskill branches to synthesize Q&A cards into a clean permanent Markdown note in your vault."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.socraticDistillToNote)
+					.onChange(async (value) => {
+						this.plugin.settings.socraticDistillToNote = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshCanvasDecorations();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Distilled notes folder")
+			.setDesc("Vault folder where distilled permanent notes are saved.")
+			.addText((text) =>
+				text
+					.setPlaceholder("Socratic Notes")
+					.setValue(this.plugin.settings.distillFolder)
+					.onChange(async (value) => {
+						this.plugin.settings.distillFolder = value.trim() || "Socratic Notes";
+						await this.plugin.saveSettings();
+					})
+			);
+
+		containerEl.createEl("h2", { text: "Live Margin Critic (Card Triggers)" });
+
+		new Setting(containerEl)
+			.setName("Enable Live Margin Critic by default")
+			.setDesc(
+				"Off by default. When enabled (globally or per-canvas via Command Palette), automatically reviews newly finished cards after blur + debounce and speaks up only when it disagrees or spots a deeper angle."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.marginCriticEnabled)
+					.onChange(async (value) => {
+						this.plugin.settings.marginCriticEnabled = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshCanvasDecorations();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Margin Critic intervention mode")
+			.setDesc(
+				"Control when the critic attaches a margin commentary card beside a note."
+			)
+			.addDropdown((dd) =>
+				dd
+					.addOption("disagree-only", "Disagree only (factual flaws & contradictions)")
+					.addOption(
+						"disagree-or-deepen",
+						"Disagree or deepen (flaws + high-value edge cases)"
+					)
+					.addOption("always-comment", "Always comment (critique or next question)")
+					.setValue(this.plugin.settings.marginCriticMode)
+					.onChange(async (value) => {
+						if (
+							value === "disagree-only" ||
+							value === "disagree-or-deepen" ||
+							value === "always-comment"
+						) {
+							this.plugin.settings.marginCriticMode = value;
+							await this.plugin.saveSettings();
+							this.plugin.refreshCanvasDecorations();
+						}
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Trigger debounce (ms)")
+			.setDesc(
+				"How long to wait after you finish editing a card before running Margin Critic (500–30000 ms)."
+			)
+			.addText((text) =>
+				text
+					.setValue(String(this.plugin.settings.marginCriticDebounceMs))
+					.onChange(async (value) => {
+						const parsed = parseInt(value, 10);
+						if (!Number.isNaN(parsed)) {
+							this.plugin.settings.marginCriticDebounceMs = Math.max(
+								500,
+								Math.min(30000, parsed)
+							);
+							await this.plugin.saveSettings();
+						}
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Minimum note length (characters)")
+			.setDesc(
+				"Ignore short labels or tiny cards shorter than this character count."
+			)
+			.addText((text) =>
+				text
+					.setValue(String(this.plugin.settings.marginCriticMinChars))
+					.onChange(async (value) => {
+						const parsed = parseInt(value, 10);
+						if (!Number.isNaN(parsed)) {
+							this.plugin.settings.marginCriticMinChars = Math.max(
+								5,
+								Math.min(2000, parsed)
+							);
+							await this.plugin.saveSettings();
+						}
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Margin Critic model override")
+			.setDesc(
+				"Optional fast/cheap model id just for Margin Critic (e.g. deepseek/deepseek-v4.1-flash-1214). Leave blank to use your main model."
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder("(use main model)")
+					.setValue(this.plugin.settings.marginCriticModel)
+					.onChange(async (value) => {
+						this.plugin.settings.marginCriticModel = value.trim();
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName('Show "Checked · Silent" badge on accurate notes')
+			.setDesc(
+				"When the critic stays silent because your note looks solid, stamp a subtle green top-right badge without adding a new card."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.marginCriticSilentBadge)
+					.onChange(async (value) => {
+						this.plugin.settings.marginCriticSilentBadge = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Bypass preview modal for Margin Critic triggers")
+			.setDesc(
+				"Off by default (strict preview). Turn on only if you want Live Margin Critic to evaluate newly finished cards smoothly without popping the preview modal each time."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.marginCriticSkipPreview)
+					.onChange(async (value) => {
+						this.plugin.settings.marginCriticSkipPreview = value;
+						await this.plugin.saveSettings();
+					})
+			);
 	}
 
 	displayUpdatesSettings(containerEl: HTMLElement): void {

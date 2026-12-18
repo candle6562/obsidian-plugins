@@ -1,6 +1,6 @@
 {
 	"name": "augmented-canvas-openrouter",
-	"version": "0.1.21",
+	"version": "0.1.22",
 	"private": true,
 	"type": "module",
 	"description": "Obsidian Canvas with AI features, OpenRouter fork with privacy-hardened defaults.",

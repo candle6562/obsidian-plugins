@@ -117,6 +117,9 @@ test("C2: the plugin send path is the preview gate for every action", () => {
 		"src/actions/commands/relevantQuestions.ts",
 		"src/actions/canvasNodeContextMenuActions/flashcards.ts",
 		"src/actions/canvasNodeMenuActions/advancedCanvas.ts",
+		"src/actions/socratic/canvasSocratic.ts",
+		"src/actions/importer/importConversation.ts",
+		"src/actions/critic/liveMarginCritic.ts",
 	]) {
 		const source = readPlugin(file);
 		assert.match(source, /from ".*llm\/pluginApi\.ts"/, `${file} must use the preview-gated send path`);

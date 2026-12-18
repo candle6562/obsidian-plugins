@@ -44,6 +44,9 @@ const SUITES = [
 	"test-isolated-build",
 	"test-ci-wiring",
 	"test-updates",
+	"test-socratic",
+	"test-importer",
+	"test-critic-and-cards",
 ];
 const SUITE_FILES = {
 	"test-control": "plugins/augmented-canvas-openrouter/tests/control.test.ts",
@@ -53,6 +56,9 @@ const SUITE_FILES = {
 	"test-isolated-build": "plugins/augmented-canvas-openrouter/tests/isolated-build.test.ts",
 	"test-ci-wiring": "plugins/augmented-canvas-openrouter/tests/ci-wiring.test.ts",
 	"test-updates": "plugins/augmented-canvas-openrouter/tests/updates.test.ts",
+	"test-socratic": "plugins/augmented-canvas-openrouter/tests/socratic.test.ts",
+	"test-importer": "plugins/augmented-canvas-openrouter/tests/importer.test.ts",
+	"test-critic-and-cards": "plugins/augmented-canvas-openrouter/tests/critic-and-cards.test.ts",
 };
 const INSTALL_FILES = ["main.js", "manifest.json", "styles.css", "SHA256SUMS"];
 

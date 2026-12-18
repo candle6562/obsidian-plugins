@@ -52,3 +52,281 @@
 	gap: 16px;
 	padding: 0.75em 0;
 }
+
+.augmented-canvas-modal-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 10px 0;
+}
+
+.augmented-canvas-import-textarea {
+	min-height: 200px;
+	font-family: var(--font-monospace);
+	font-size: 0.85em;
+	resize: vertical;
+}
+
+.augmented-canvas-import-stats {
+	margin-bottom: 10px;
+	font-variant-numeric: tabular-nums;
+}
+
+.augmented-canvas-modal-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+/* Top-right status / role badge pills on Obsidian Canvas cards */
+.canvas-node.ac-has-badge {
+	position: absolute;
+}
+
+.canvas-node.ac-has-badge > .ac-card-badge {
+	position: absolute;
+	top: 10px;
+	right: 12px;
+	z-index: 6;
+	pointer-events: none;
+	user-select: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 62%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding: 2px 9px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.45;
+	letter-spacing: 0.01em;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	backdrop-filter: blur(6px);
+}
+
+/* Give badged cards clean top clearance so pills never collide with headings */
+.canvas-node.ac-has-badge .canvas-node-content {
+	padding-top: 34px;
+}
+
+.canvas-node > .ac-card-badge.ac-badge-purple {
+	background: rgba(139, 92, 246, 0.2);
+	border-color: rgba(139, 92, 246, 0.45);
+	color: var(--color-purple, #c4b5fd);
+}
+
+.canvas-node > .ac-card-badge.ac-badge-green {
+	background: rgba(52, 211, 153, 0.18);
+	border-color: rgba(52, 211, 153, 0.45);
+	color: var(--color-green, #6ee7b7);
+}
+
+.canvas-node > .ac-card-badge.ac-badge-cyan {
+	background: rgba(56, 189, 248, 0.18);
+	border-color: rgba(56, 189, 248, 0.45);
+	color: var(--color-cyan, #7dd3fc);
+}
+
+.canvas-node > .ac-card-badge.ac-badge-yellow {
+	background: rgba(251, 191, 36, 0.2);
+	border-color: rgba(251, 191, 36, 0.48);
+	color: var(--color-yellow, #fde68a);
+}
+
+.canvas-node > .ac-card-badge.ac-badge-orange {
+	background: rgba(251, 146, 60, 0.2);
+	border-color: rgba(251, 146, 60, 0.48);
+	color: var(--color-orange, #fdba74);
+}
+
+.canvas-node > .ac-card-badge.ac-badge-red {
+	background: rgba(248, 113, 113, 0.22);
+	border-color: rgba(248, 113, 113, 0.5);
+	color: var(--color-red, #fca5a5);
+}
+
+.canvas-node > .ac-card-badge.ac-badge-blue {
+	background: rgba(96, 165, 250, 0.2);
+	border-color: rgba(96, 165, 250, 0.48);
+	color: var(--color-blue, #93c5fd);
+}
+
+/* Always-visible bottom action button bar on Socratic & Margin Critic cards */
+.canvas-node.ac-has-footer .canvas-node-content {
+	padding-bottom: 54px;
+}
+
+.canvas-node.ac-has-footer > .ac-card-footer {
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 8px;
+	z-index: 7;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 8px;
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--background-secondary) 88%, transparent);
+	border: 1px solid var(--background-modifier-border);
+	backdrop-filter: blur(8px);
+	pointer-events: auto;
+}
+
+.ac-card-footer > .ac-card-btn {
+	appearance: none;
+	cursor: pointer;
+	padding: 3px 9px;
+	border-radius: 6px;
+	font-size: 11.5px;
+	font-weight: 600;
+	line-height: 1.4;
+	height: auto;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	color: var(--text-normal);
+	transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+}
+
+.ac-card-footer > .ac-card-btn:hover {
+	background: var(--background-modifier-hover);
+	border-color: var(--interactive-accent);
+}
+
+.ac-card-footer > .ac-card-btn:active {
+	transform: translateY(0.5px);
+}
+
+.ac-card-footer > .ac-card-btn-accent {
+	background: rgba(139, 92, 246, 0.22);
+	border-color: rgba(139, 92, 246, 0.55);
+	color: var(--color-purple, #ddd6fe);
+}
+
+.ac-card-footer > .ac-card-btn-blue {
+	background: rgba(96, 165, 250, 0.18);
+	border-color: rgba(96, 165, 250, 0.5);
+	color: var(--color-blue, #bfdbfe);
+}
+
+.ac-card-footer > .ac-card-btn-danger {
+	background: rgba(248, 113, 113, 0.2);
+	border-color: rgba(248, 113, 113, 0.52);
+	color: var(--color-red, #fecaca);
+}
+
+.ac-card-footer > .ac-card-btn-ok {
+	background: rgba(52, 211, 153, 0.18);
+	border-color: rgba(52, 211, 153, 0.5);
+	color: var(--color-green, #a7f3d0);
+}
+
+/* Visual card accents: dashed blue Tangent fork & glowing purple Boss Exam */
+.canvas-node.ac-style-tangent .canvas-node-container {
+	border-style: dashed !important;
+	border-color: rgba(96, 165, 250, 0.72) !important;
+}
+
+.canvas-node.ac-style-boss .canvas-node-container {
+	border-width: 2px !important;
+	border-color: rgba(139, 92, 246, 0.9) !important;
+	box-shadow: 0 0 28px rgba(139, 92, 246, 0.34);
+}
+
+/* Floating top-right Canvas HUD (Margin Critic pill + "? Guide" button) */
+.ac-canvas-hud {
+	position: absolute;
+	top: 12px;
+	right: 16px;
+	z-index: 25;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.ac-critic-status-pill {
+	cursor: pointer;
+	padding: 5px 12px;
+	border-radius: 999px;
+	font-size: 11.5px;
+	font-weight: 600;
+	height: auto;
+	background: rgba(52, 211, 153, 0.18);
+	border: 1px solid rgba(52, 211, 153, 0.5);
+	color: var(--color-green, #86efac);
+	backdrop-filter: blur(8px);
+}
+
+.ac-critic-status-pill:hover {
+	background: rgba(52, 211, 153, 0.28);
+}
+
+.ac-canvas-guide-btn {
+	cursor: pointer;
+	padding: 5px 11px;
+	border-radius: 999px;
+	font-size: 11.5px;
+	font-weight: 600;
+	height: auto;
+	background: color-mix(in srgb, var(--background-secondary) 88%, transparent);
+	border: 1px solid var(--background-modifier-border);
+	color: var(--text-muted);
+	backdrop-filter: blur(8px);
+}
+
+.ac-canvas-guide-btn:hover {
+	color: var(--text-normal);
+	border-color: var(--interactive-accent);
+}
+
+/* Quick Guide Modal */
+.augmented-canvas-guide-modal .ac-guide-section {
+	margin-top: 14px;
+	padding-top: 10px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.augmented-canvas-guide-modal .ac-guide-section h3 {
+	margin: 0 0 8px 0;
+	font-size: 14px;
+}
+
+.augmented-canvas-guide-modal .ac-guide-list {
+	margin: 0;
+	padding-left: 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	font-size: 13px;
+}
+
+.augmented-canvas-guide-modal .ac-guide-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.augmented-canvas-guide-modal .ac-guide-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 9px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	border: 1px solid var(--background-modifier-border);
+}
+
+.ac-guide-pill.ac-badge-purple { background: rgba(139, 92, 246, 0.2); border-color: rgba(139, 92, 246, 0.45); color: var(--color-purple, #c4b5fd); }
+.ac-guide-pill.ac-badge-green  { background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.45); color: var(--color-green, #6ee7b7); }
+.ac-guide-pill.ac-badge-cyan   { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.45); color: var(--color-cyan, #7dd3fc); }
+.ac-guide-pill.ac-badge-yellow { background: rgba(251, 191, 36, 0.2); border-color: rgba(251, 191, 36, 0.48); color: var(--color-yellow, #fde68a); }
+.ac-guide-pill.ac-badge-orange { background: rgba(251, 146, 60, 0.2); border-color: rgba(251, 146, 60, 0.48); color: var(--color-orange, #fdba74); }
+.ac-guide-pill.ac-badge-red    { background: rgba(248, 113, 113, 0.22); border-color: rgba(248, 113, 113, 0.5); color: var(--color-red, #fca5a5); }
+.ac-guide-pill.ac-badge-blue   { background: rgba(96, 165, 250, 0.2); border-color: rgba(96, 165, 250, 0.48); color: var(--color-blue, #93c5fd); }

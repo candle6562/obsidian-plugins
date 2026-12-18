@@ -254,6 +254,9 @@ test("ci-wiring: CI is wired the way the repo claims", () => {
 		"test-isolated-build",
 		"test-ci-wiring",
 		"test-updates",
+		"test-socratic",
+		"test-importer",
+		"test-critic-and-cards",
 	]) {
 		assert.ok(makefile.includes(suite), `Makefile missing ${suite}`);
 	}

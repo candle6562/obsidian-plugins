@@ -35,6 +35,33 @@ import { Notice, Platform, apiVersion } from "obsidian";
 import type { InstallResult } from "./updates/updater.ts";
 import type { ReviewPlan } from "./updates/release.ts";
 import type { TransportRequest, TransportResponse, UpdateTransport } from "./updates/transport.ts";
+import { SocraticSessionModal } from "./modals/SocraticSessionModal";
+import { ImportConversationModal } from "./modals/ImportConversationModal";
+import { QuickGuideModal } from "./modals/QuickGuideModal";
+import {
+	advanceSocraticTurn,
+	answerTangentCard,
+	distillBranchToPermanentNote,
+	drillMisconceptions,
+	exportSocraticStateForNode,
+	findSocraticHubForNode,
+	resolveMisconceptionCard,
+	resumeSocraticSessionFromState,
+	spawnConvergingBossNode,
+	spawnSocraticAnswerCard,
+	spawnTangentForkCard,
+	startSocraticSession,
+} from "./actions/socratic/canvasSocratic";
+import { importConversationToCanvas } from "./actions/importer/importConversation";
+import { isSocraticHubText } from "./socratic/state.ts";
+import { readNodeContent } from "./obsidian/fileUtil";
+import {
+	configureCardDecorations,
+	installCanvasBadgeSync,
+	syncAllOpenCanvasesDecorations,
+} from "./canvas/badgeDom";
+import type { CardActionId } from "./canvas/cardActions.ts";
+import { LiveMarginCriticController } from "./actions/critic/liveMarginCritic";
 
 // @ts-expect-error
 import promptsCsvText from "./data/prompts.csv.txt";
@@ -79,10 +106,21 @@ export default class AugmentedCanvasPlugin extends Plugin {
 	updateMessage = "";
 	updatePlan: ReviewPlan | null = null;
 	updateBusy = false;
+	marginCritic!: LiveMarginCriticController;
 
 	async onload() {
 		await this.loadSettings();
 		this.addSettingTab(new SettingsTab(this.app, this));
+
+		this.marginCritic = new LiveMarginCriticController(
+			this,
+			() => this.settings
+		);
+		configureCardDecorations({
+			getSettings: () => this.settings,
+			onAction: (actionId, node) => this.handleCardAction(actionId, node),
+			onOpenGuide: () => this.openQuickGuide(),
+		});
 
 		this.app.workspace.onLayoutReady(() => {
 			initLogDebug(this.settings);
@@ -90,11 +128,87 @@ export default class AugmentedCanvasPlugin extends Plugin {
 			this.patchCanvasMenu();
 			this.addCommands();
 			this.patchNoteContextMenu();
+			installCanvasBadgeSync(this);
+			this.marginCritic.install();
 
 			if (this.settings.systemPrompts.length === 0) {
 				this.fetchSystemPrompts();
 			}
 		});
+	}
+
+	refreshCanvasDecorations(): void {
+		syncAllOpenCanvasesDecorations(this);
+		this.marginCritic?.refreshAllStatusPills();
+	}
+
+	openQuickGuide(): void {
+		new QuickGuideModal(this.app).open();
+	}
+
+	async handleCardAction(
+		actionId: CardActionId,
+		node: CanvasNode
+	): Promise<void> {
+		switch (actionId) {
+			case "reply":
+				await spawnSocraticAnswerCard(this.app, node);
+				return;
+			case "evaluate":
+				await advanceSocraticTurn(this.app, this.settings, node);
+				return;
+			case "just-tell-me":
+				await advanceSocraticTurn(this.app, this.settings, node, {
+					action: "just-tell-me",
+				});
+				return;
+			case "harder":
+				await advanceSocraticTurn(this.app, this.settings, node, {
+					action: "harder",
+				});
+				return;
+			case "easier":
+				await advanceSocraticTurn(this.app, this.settings, node, {
+					action: "easier",
+				});
+				return;
+			case "spaced-review":
+				await advanceSocraticTurn(this.app, this.settings, node, {
+					action: "spaced-review",
+				});
+				return;
+			case "explore-tangent":
+				await spawnTangentForkCard(this.app, this.settings, node);
+				return;
+			case "tangent-ask":
+				await answerTangentCard(this.app, this.settings, node);
+				return;
+			case "drill-misconceptions":
+			case "retest-misconception":
+				await drillMisconceptions(this.app, this.settings, node);
+				return;
+			case "resolve-misconception":
+				await resolveMisconceptionCard(this.app, node);
+				return;
+			case "unlock-boss":
+				await spawnConvergingBossNode(this.app, this.settings, node);
+				return;
+			case "distill-branch":
+				await distillBranchToPermanentNote(this.app, this.settings, node);
+				return;
+			case "copy-state":
+				await exportSocraticStateForNode(node);
+				return;
+			case "critic-probe":
+				await this.marginCritic.handleProbeSocratically(node);
+				return;
+			case "critic-explain":
+				await this.marginCritic.handleExplainWhy(node);
+				return;
+			case "critic-dismiss":
+				await this.marginCritic.handleDismiss(node);
+				return;
+		}
 	}
 
 	onunload() {
@@ -313,6 +427,103 @@ export default class AugmentedCanvasPlugin extends Plugin {
 									}
 								)
 							);
+
+							const nodeData: any =
+								(selectedNode as unknown as CanvasNode).getData?.() || {};
+							const socraticRole = nodeData.socratic_role;
+
+							if (
+								socraticRole === "tutor-turn" ||
+								socraticRole === "subskill" ||
+								socraticRole === "imported-turn"
+							) {
+								const buttonEl_Reply = createEl(
+									"button",
+									"clickable-icon gpt-menu-item"
+								);
+								setTooltip(
+									buttonEl_Reply,
+									"Socratic: Spawn answer card",
+									{ placement: "top" }
+								);
+								setIcon(
+									buttonEl_Reply,
+									"lucide-message-square-plus"
+								);
+								this.menuEl.appendChild(buttonEl_Reply);
+								buttonEl_Reply.addEventListener("click", () => {
+									const node = Array.from(
+										this.canvas.selection
+									)?.first() as CanvasNode | undefined;
+									if (node) spawnSocraticAnswerCard(app, node);
+								});
+							}
+
+							const buttonEl_Socratic = createEl(
+								"button",
+								"clickable-icon gpt-menu-item"
+							);
+							setTooltip(
+								buttonEl_Socratic,
+								socraticRole ||
+									isSocraticHubText(
+										(selectedNode as unknown as CanvasNode).text || ""
+									)
+									? "Socratic Tutor: Evaluate / next question"
+									: "Socratic Tutor: Start or advance",
+								{ placement: "top" }
+							);
+							setIcon(buttonEl_Socratic, "lucide-graduation-cap");
+							this.menuEl.appendChild(buttonEl_Socratic);
+							buttonEl_Socratic.addEventListener(
+								"click",
+								async () => {
+									const node = Array.from(
+										this.canvas.selection
+									)?.first() as CanvasNode | undefined;
+									if (!node) return;
+									const existing =
+										await findSocraticHubForNode(node);
+									if (existing) {
+										await advanceSocraticTurn(
+											app,
+											settings,
+											node
+										);
+										return;
+									}
+									const text =
+										(await readNodeContent(node))?.trim() ||
+										"";
+									const firstLine = text
+										.split(/\r?\n/)[0]
+										?.replace(/^#+\s*/, "")
+										.slice(0, 80);
+									new SocraticSessionModal(app, {
+										defaultTopic: firstLine,
+										onSubmit: (res) => {
+											if (res.kind === "start") {
+												startSocraticSession(
+													app,
+													settings,
+													{
+														topic: res.topic,
+														targetLevel:
+															res.targetLevel,
+														seedNode: node,
+													}
+												);
+											} else {
+												resumeSocraticSessionFromState(
+													app,
+													settings,
+													res.stateText
+												);
+											}
+										},
+									}).open();
+								}
+							);
 						}
 						return result;
 					},
@@ -352,13 +563,75 @@ export default class AugmentedCanvasPlugin extends Plugin {
 	patchNoteContextMenu() {
 		const settings = this.settings;
 		this.registerEvent(
-			this.app.workspace.on("canvas:node-menu", (menu) => {
+			this.app.workspace.on("canvas:node-menu", (menu, node) => {
 				menu.addSeparator();
 				menu.addItem((item) => {
 					item.setTitle("Create flashcards")
 						.setIcon("lucide-wallet-cards")
 						.onClick(() => {
 							createFlashcards(this.app, settings);
+						});
+				});
+
+				const targetNode = node as unknown as CanvasNode | undefined;
+				if (!targetNode) return;
+
+				menu.addSeparator();
+				menu.addItem((item) => {
+					item.setTitle("Socratic Tutor: Evaluate / next question")
+						.setIcon("lucide-graduation-cap")
+						.onClick(() => {
+							advanceSocraticTurn(this.app, settings, targetNode);
+						});
+				});
+				menu.addItem((item) => {
+					item.setTitle("Socratic Tutor: Spawn answer card")
+						.setIcon("lucide-message-square-plus")
+						.onClick(() => {
+							spawnSocraticAnswerCard(this.app, targetNode);
+						});
+				});
+				menu.addItem((item) => {
+					item.setTitle("Socratic Tutor: Just tell me (once)")
+						.setIcon("lucide-lightbulb")
+						.onClick(() => {
+							advanceSocraticTurn(this.app, settings, targetNode, {
+								action: "just-tell-me",
+							});
+						});
+				});
+				menu.addItem((item) => {
+					item.setTitle("Socratic Tutor: Harder question")
+						.setIcon("lucide-trending-up")
+						.onClick(() => {
+							advanceSocraticTurn(this.app, settings, targetNode, {
+								action: "harder",
+							});
+						});
+				});
+				menu.addItem((item) => {
+					item.setTitle("Socratic Tutor: Easier question")
+						.setIcon("lucide-trending-down")
+						.onClick(() => {
+							advanceSocraticTurn(this.app, settings, targetNode, {
+								action: "easier",
+							});
+						});
+				});
+				menu.addItem((item) => {
+					item.setTitle("Socratic Tutor: Spaced review")
+						.setIcon("lucide-repeat")
+						.onClick(() => {
+							advanceSocraticTurn(this.app, settings, targetNode, {
+								action: "spaced-review",
+							});
+						});
+				});
+				menu.addItem((item) => {
+					item.setTitle("Socratic Tutor: Copy saved state")
+						.setIcon("lucide-copy")
+						.onClick(() => {
+							exportSocraticStateForNode(targetNode);
 						});
 				});
 			})
@@ -412,6 +685,186 @@ export default class AugmentedCanvasPlugin extends Plugin {
 			checkCallback: (checking: boolean) => {
 				if (checking) return !!getActiveCanvas(app);
 				handleAddRelevantQuestions(app, this.settings);
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-start",
+			name: "Socratic Tutor: Start or resume session",
+			checkCallback: (checking: boolean) => {
+				if (checking) return !!getActiveCanvas(app);
+				const canvas = getActiveCanvas(app);
+				const selected =
+					canvas?.selection?.size === 1
+						? (Array.from(canvas.selection)[0] as CanvasNode)
+						: undefined;
+				const defaultTopic = selected?.text
+					? selected.text
+							.trim()
+							.split(/\r?\n/)[0]
+							?.replace(/^#+\s*/, "")
+							.slice(0, 80)
+					: "";
+				new SocraticSessionModal(app, {
+					defaultTopic,
+					onSubmit: (res) => {
+						if (res.kind === "start") {
+							startSocraticSession(app, this.settings, {
+								topic: res.topic,
+								targetLevel: res.targetLevel,
+								seedNode: selected,
+							});
+						} else {
+							resumeSocraticSessionFromState(
+								app,
+								this.settings,
+								res.stateText
+							);
+						}
+					},
+				}).open();
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-advance",
+			name: "Socratic Tutor: Evaluate / advance selected card",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				advanceSocraticTurn(app, this.settings, node);
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-reply-card",
+			name: "Socratic Tutor: Spawn answer card below selected card",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				spawnSocraticAnswerCard(app, node);
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-just-tell-me",
+			name: "Socratic Tutor: Just tell me (override once)",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				advanceSocraticTurn(app, this.settings, node, {
+					action: "just-tell-me",
+				});
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-spaced-review",
+			name: "Socratic Tutor: Spaced review question",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				advanceSocraticTurn(app, this.settings, node, {
+					action: "spaced-review",
+				});
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-export-state",
+			name: "Socratic Tutor: Export saved state",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				exportSocraticStateForNode(node);
+			},
+		});
+
+		this.addCommand({
+			id: "import-conversation-to-canvas",
+			name: "Import conversation to Canvas tree",
+			checkCallback: (checking: boolean) => {
+				if (checking) return !!getActiveCanvas(app);
+				new ImportConversationModal(app, (input) => {
+					importConversationToCanvas(app, this.settings, input);
+				}).open();
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-explore-tangent",
+			name: "Socratic Tutor: Explore tangent (non-Socratic fork)",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				spawnTangentForkCard(app, this.settings, node);
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-drill-misconceptions",
+			name: "Socratic Tutor: Drill open misconceptions",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				drillMisconceptions(app, this.settings, node);
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-boss-node",
+			name: "Socratic Tutor: Spawn converging Final Assessment Boss Node",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				spawnConvergingBossNode(app, this.settings, node);
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-tutor-distill-branch",
+			name: "Socratic Tutor: Distill branch to permanent vault note",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				distillBranchToPermanentNote(app, this.settings, node);
+			},
+		});
+
+		this.addCommand({
+			id: "margin-critic-toggle",
+			name: "Margin Critic: Toggle live commentary on this canvas",
+			checkCallback: (checking: boolean) => {
+				if (checking) return !!getActiveCanvas(app);
+				this.marginCritic.toggleForActiveCanvas();
+			},
+		});
+
+		this.addCommand({
+			id: "margin-critic-check-card",
+			name: "Margin Critic: Check selected card now",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				this.marginCritic.evaluateNode(canvas!, node, { manual: true });
+			},
+		});
+
+		this.addCommand({
+			id: "open-quick-guide",
+			name: "Open Quick Guide (Socratic Tutor, Importer & Margin Critic)",
+			callback: () => {
+				this.openQuickGuide();
 			},
 		});
 	}
