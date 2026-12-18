@@ -43,6 +43,7 @@ const SUITES = [
 	"test-supply-chain",
 	"test-isolated-build",
 	"test-ci-wiring",
+	"test-codex",
 ];
 const SUITE_FILES = {
 	"test-control": "plugins/augmented-canvas-openrouter/tests/control.test.ts",
@@ -51,6 +52,7 @@ const SUITE_FILES = {
 	"test-supply-chain": "plugins/augmented-canvas-openrouter/tests/supply-chain.test.ts",
 	"test-isolated-build": "plugins/augmented-canvas-openrouter/tests/isolated-build.test.ts",
 	"test-ci-wiring": "plugins/augmented-canvas-openrouter/tests/ci-wiring.test.ts",
+	"test-codex": "plugins/augmented-canvas-openrouter/tests/codex.test.ts",
 };
 const INSTALL_FILES = ["main.js", "manifest.json", "styles.css", "SHA256SUMS"];
 

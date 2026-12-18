@@ -30,6 +30,7 @@ import { initLogDebug } from "./logDebug";
 import FolderSuggestModal from "./modals/FolderSuggestModal";
 import { insertSystemPrompt } from "./actions/commands/insertSystemPrompt";
 import { runPromptFolder } from "./actions/commands/runPromptFolder";
+import { cancelActiveCodexRuns } from "./actions/canvasNodeMenuActions/noteGenerator";
 
 // @ts-expect-error
 import promptsCsvText from "./data/prompts.csv.txt";
@@ -58,7 +59,8 @@ export default class AugmentedCanvasPlugin extends Plugin {
 	}
 
 	onunload() {
-		// Nothing registered outside this.register*; Obsidian cleans those up.
+		// Stop any in-flight Codex run: the child is killed and its output dropped.
+		cancelActiveCodexRuns();
 	}
 
 	async loadSettings() {

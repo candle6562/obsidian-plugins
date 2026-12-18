@@ -27,9 +27,24 @@ export class PreviewModal extends Modal {
 		titleEl.setText("Send this to the model?");
 		contentEl.addClass("augmented-canvas-preview");
 
-		contentEl.createEl("p", {
-			text: `Model: ${this.preview.model} · ~${this.preview.tokenCount} tokens (${this.preview.percentOfContext}% of context) · ${this.preview.chars} characters`,
-		});
+		const header = [
+			this.preview.providerLabel ? `Provider: ${this.preview.providerLabel}` : null,
+			`Model: ${this.preview.model}`,
+			this.preview.effort ? `Effort: ${this.preview.effort}` : null,
+			`~${this.preview.tokenCount} tokens`,
+			this.preview.providerLabel ? null : `(${this.preview.percentOfContext}% of context)`,
+			`${this.preview.chars} characters`,
+		].filter(Boolean);
+		contentEl.createEl("p", { text: header.join(" · ") });
+		if (this.preview.truncated) {
+			contentEl.createEl("p", {
+				cls: "augmented-canvas-preview-truncated",
+				text: "Truncated: some context was cut to fit the input budget. Only the text below is sent.",
+			});
+		}
+		for (const notice of this.preview.notices || []) {
+			contentEl.createEl("p", { cls: "augmented-canvas-preview-notice", text: notice });
+		}
 
 		const list = contentEl.createEl("div", {
 			cls: "augmented-canvas-preview-messages",

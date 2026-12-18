@@ -12,6 +12,14 @@ export interface SendPreview {
 	contextLimit: number;
 	percentOfContext: number;
 	chars: number;
+	/** Set for the local Codex provider so the preview shows every control. */
+	providerLabel?: string;
+	effort?: string;
+	truncated?: boolean;
+	/** Extra privacy/limit notices, e.g. no OpenRouter ZDR, Codex manages output. */
+	notices?: string[];
+	/** Exact prompt written to the CLI's stdin. */
+	prompt?: string;
 }
 
 export function buildPreview(

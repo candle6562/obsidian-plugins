@@ -13,6 +13,25 @@ import {
 import { redactLogPayload } from "../privacy/redact.ts";
 import { confirmPreview, notifyError } from "../modals/PreviewModal.ts";
 import { logDebug } from "../logDebug.ts";
+import { deviceState } from "../codex/device.ts";
+
+const CODEX_UNSUPPORTED_ACTION =
+	"Not available with the ChatGPT (Codex) provider. Switch this device back to OpenRouter in the plugin settings; nothing was sent to another provider.";
+
+/**
+ * Only Ask AI (selected note + custom question) is wired to Codex. Every other
+ * action must refuse instead of silently sending to a different provider.
+ */
+export function providerForAction(): "openrouter" | "codex" {
+	return deviceState.get().provider === "codex" ? "codex" : "openrouter";
+}
+
+export function assertOpenRouterForAction(): void {
+	if (providerForAction() === "codex") {
+		new Notice(CODEX_UNSUPPORTED_ACTION, 8000);
+		throw new Error(CODEX_UNSUPPORTED_ACTION);
+	}
+}
 
 export const obsidianRequestUrl: RequestUrlLike = async (request) => {
 	const response = await requestUrl({
@@ -71,6 +90,7 @@ export async function sendNonStreaming(
 	messages: ChatMessage[],
 	options: { isJSON?: boolean } = {}
 ): Promise<{ text: string; json?: any }> {
+	assertOpenRouterForAction();
 	if (!settings.apiKey?.trim()) missingKey();
 	const client = clientFor(settings);
 	let response: { text: string; json?: any } | undefined;
@@ -89,6 +109,7 @@ export async function streamResponse(
 	messages: ChatMessage[],
 	onDelta: (delta: string) => void
 ): Promise<boolean> {
+	assertOpenRouterForAction();
 	if (!settings.apiKey?.trim()) missingKey();
 	const client = clientFor(settings);
 	return sendWithPreview(app, settings, messages, async () => {

@@ -2,6 +2,7 @@ import {
 	App,
 	ButtonComponent,
 	Notice,
+	Platform,
 	PluginSettingTab,
 	Setting,
 	TextAreaComponent,
@@ -12,6 +13,28 @@ import { SystemPrompt } from "./AugmentedCanvasSettings";
 import { initLogDebug } from "src/logDebug";
 import { maskApiKey } from "src/privacy/redact.ts";
 import { MODEL_PRESETS } from "src/llm/models.ts";
+import { deviceState } from "../codex/device.ts";
+import {
+	CODEX_MODEL_SPECS,
+	DEFAULT_ISOLATION_POLICY,
+	buildCodexEnv,
+	resolveCodexExecutable,
+	supportedEffortsFor,
+	type Effort,
+} from "../codex/policy.ts";
+import {
+	effortForModel,
+	setEffortForModel,
+	setProvider,
+} from "../codex/deviceState.ts";
+import { probeCodexSetup } from "../codex/setup.ts";
+import {
+	homeDir,
+	nodePlatform,
+	probeExecutablePath,
+	probeRunner,
+	systemTempDir,
+} from "../codex/runtime.ts";
 
 const SPENDING_ADVICE =
 	"OpenRouter charges per token against your account credit. Set a spending cap and key limit in the OpenRouter dashboard before use; this plugin shows an estimate before every send and never sends without your confirmation while preview is on.";
@@ -166,6 +189,8 @@ export class SettingsTab extends PluginSettingTab {
 					});
 			});
 
+		this.displayCodexSettings(containerEl);
+
 		containerEl.createEl("h2", { text: "Prompts" });
 
 		new Setting(containerEl)
@@ -257,7 +282,7 @@ export class SettingsTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Max response tokens")
 			.setDesc(
-				"The maximum number of tokens to return from the API. 0 means no limit."
+				"The maximum number of tokens to return from the API. 0 means provider default (max_tokens is omitted, not unlimited). ChatGPT via Codex manages its own output length; this setting is not used there."
 			)
 			.addText((text) =>
 				text
@@ -302,6 +327,163 @@ export class SettingsTab extends PluginSettingTab {
 						}
 					})
 			);
+	}
+
+	displayCodexSettings(containerEl: HTMLElement): void {
+		containerEl.createEl("h2", {
+			text: "ChatGPT via Codex (macOS, this device)",
+		});
+
+		if (Platform.isMobile) {
+			containerEl.createEl("p", {
+				text: "Not available on mobile. Mobile never launches a process; OpenRouter remains the default and still works.",
+			});
+			return;
+		}
+		if (nodePlatform() !== "darwin") {
+			containerEl.createEl("p", {
+				text: "ChatGPT via Codex requires macOS. OpenRouter remains the default on this platform.",
+			});
+			return;
+		}
+
+		const store = deviceState;
+		const state = store.get();
+		const vaultPath = String(
+			(this.app.vault.adapter as any)?.basePath || ""
+		);
+
+		containerEl.createEl("p", {
+			text: "Runs the installed official Codex CLI with your ChatGPT login. This choice is device-local and never synced. Preview is required before every run; OpenRouter zero-data-retention does not apply to ChatGPT; Codex manages its own output length. Other AI actions stay unavailable while ChatGPT (Codex) is selected and never fall back to OpenRouter.",
+		});
+
+		new Setting(containerEl)
+			.setName("Enable ChatGPT (Codex) on this Mac")
+			.setDesc(
+				"Off by default. Only a manual Check setup probes the CLI; nothing is sent without your confirmation in the preview."
+			)
+			.addToggle((toggle) => {
+				toggle.setValue(state.enabled).onChange(async (value) => {
+					store.set({ ...store.get(), enabled: value });
+					this.display();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName("Provider for Ask AI on this device")
+			.setDesc(
+				"OpenRouter is the default. Switching never changes your OpenRouter key, URL or model on this or other devices."
+			)
+			.addDropdown((dropdown) => {
+				dropdown.addOption("openrouter", "OpenRouter (default)");
+				dropdown.addOption("codex", "ChatGPT via Codex");
+				dropdown.setValue(state.provider);
+				dropdown.onChange(async (value) => {
+					store.set(setProvider(store.get(), value as any));
+					this.display();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName("Codex model")
+			.setDesc("Only the supported Codex models are offered here.")
+			.addDropdown((dropdown) => {
+				CODEX_MODEL_SPECS.forEach((spec) => {
+					dropdown.addOption(spec.id, spec.label);
+				});
+				dropdown.setValue(state.codexModel);
+				dropdown.onChange(async (value) => {
+					store.set({ ...store.get(), codexModel: value });
+					this.display();
+				});
+			});
+
+		const effort = effortForModel(state, state.codexModel);
+		new Setting(containerEl)
+			.setName("Reasoning effort (per model)")
+			.setDesc(
+				"Auto uses the Codex default. Each model keeps its own effort choice."
+			)
+			.addDropdown((dropdown) => {
+				for (const option of supportedEffortsFor(state.codexModel)) {
+					dropdown.addOption(
+						option,
+						option === "auto"
+							? "Auto"
+							: option.charAt(0).toUpperCase() + option.slice(1)
+					);
+				}
+				dropdown.setValue(effort);
+				dropdown.onChange(async (value) => {
+					store.set(
+						setEffortForModel(
+							store.get(),
+							store.get().codexModel,
+							value as Effort
+						)
+					);
+					this.display();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName("Check setup")
+			.setDesc(
+				"Probes only the CLI version and ChatGPT login status. It never sends a note or a question."
+			)
+			.addButton((button: ButtonComponent) => {
+				button.setButtonText("Check setup").onClick(async () => {
+					const current = store.get();
+					const home = homeDir();
+					const outcome = await probeCodexSetup({
+						platform: nodePlatform(),
+						isMobile: Platform.isMobile === true,
+						enabled: current.enabled,
+						model: current.codexModel,
+						effort: effortForModel(current, current.codexModel),
+						home,
+						vaultPath,
+						resolveExecutable: () =>
+							resolveCodexExecutable({
+								home,
+								vaultPath,
+								probe: probeExecutablePath,
+							}),
+						run: probeRunner,
+						env: buildCodexEnv({ home }),
+						cwd: systemTempDir(),
+						policy: DEFAULT_ISOLATION_POLICY,
+					});
+					store.set({
+						...store.get(),
+						lastSetup: {
+							checkedAt: new Date().toISOString(),
+							ok: outcome.ok,
+							version: outcome.version || undefined,
+							login: outcome.login,
+							model: current.codexModel,
+							effort: effortForModel(current, current.codexModel),
+							issues: outcome.issues.map((issue) => issue.code),
+						},
+					});
+					new Notice(outcome.summary, 10000);
+					for (const advice of outcome.advice) {
+						new Notice(advice, 10000);
+					}
+					this.display();
+				});
+			});
+
+		const last = store.get().lastSetup;
+		if (last) {
+			containerEl.createEl("p", {
+				text: `Last Check setup: ${last.ok ? "OK" : "blocked"}${
+					last.version ? ` (CLI ${last.version})` : ""
+				}, login: ${last.login || "unknown"}${
+					last.checkedAt ? `, at ${last.checkedAt}` : ""
+				}.`,
+			});
+		}
 	}
 
 	displaySystemPromptsSettings(containerEl: HTMLElement): void {
