@@ -43,6 +43,7 @@ const SUITES = [
 	"test-supply-chain",
 	"test-isolated-build",
 	"test-ci-wiring",
+	"test-updates",
 ];
 const SUITE_FILES = {
 	"test-control": "plugins/augmented-canvas-openrouter/tests/control.test.ts",
@@ -51,6 +52,7 @@ const SUITE_FILES = {
 	"test-supply-chain": "plugins/augmented-canvas-openrouter/tests/supply-chain.test.ts",
 	"test-isolated-build": "plugins/augmented-canvas-openrouter/tests/isolated-build.test.ts",
 	"test-ci-wiring": "plugins/augmented-canvas-openrouter/tests/ci-wiring.test.ts",
+	"test-updates": "plugins/augmented-canvas-openrouter/tests/updates.test.ts",
 };
 const INSTALL_FILES = ["main.js", "manifest.json", "styles.css", "SHA256SUMS"];
 
@@ -140,6 +142,44 @@ if (release) {
 	if (!/permissions:\s*\n\s+contents:\s*write/.test(release)) {
 		fail("release workflow does not declare least-privilege contents: write");
 	}
+
+	// Signing: SHA256SUMS signed with Ed25519 only in a separate protected job
+	// after tests, isolated from builds and pull requests.
+	const jobs = splitJobs(release);
+	const signJob = jobs.find((job) => /^\s+environment:\s*(?:\n\s+name:\s*)?release-signing\s*$/m.test(job));
+	if (!signJob) {
+		fail("release workflow has no signing job with `environment: release-signing`");
+	} else {
+		if (/npm (ci|install)|build-isolated\.sh|make test|make build/.test(signJob)) {
+			fail("signing job must be isolated from tests, dependency installation and builds");
+		}
+		if (!/SHA256SUMS\.sig/.test(signJob) || !/gh release upload[^\n]*SHA256SUMS\.sig/.test(signJob)) {
+			fail("signing job does not produce/attach SHA256SUMS.sig");
+		}
+		if (!/RELEASE_SIGNING_KEY/.test(signJob)) {
+			fail("signing job does not use RELEASE_SIGNING_KEY");
+		}
+		if (!/needs:/.test(signJob)) {
+			fail("signing job must run after the build job");
+		}
+	}
+	// The private key secret must never reach the build job or CI.
+	const buildJobs = jobs.filter((job) => job !== signJob);
+	for (const job of buildJobs) {
+		if (/RELEASE_SIGNING_KEY/.test(job)) {
+			fail("RELEASE_SIGNING_KEY must not be referenced outside the signing job");
+		}
+	}
+}
+
+function splitJobs(workflow) {
+	const jobsIndex = workflow.search(/^jobs:\s*$/m);
+	if (jobsIndex < 0) return [];
+	const body = workflow.slice(jobsIndex + "jobs:".length);
+	const starts = [...body.matchAll(/^  ([A-Za-z0-9_-]+):\s*$/gm)];
+	return starts.map((match, index) =>
+		body.slice(match.index, index + 1 < starts.length ? starts[index + 1].index : undefined)
+	);
 }
 
 // --- Project flow config: named check + merge gate assignment --------------

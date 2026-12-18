@@ -1,7 +1,7 @@
 name: Release
 
-# Private, tag-triggered release: only an explicit version tag publishes, never
-# a push to a branch. Artifacts stay as release assets on this private repo.
+# Public, tag-triggered release: only an explicit version tag publishes, never
+# a push to a branch. Release assets are signed in a separate protected job.
 on:
   push:
     tags:
@@ -28,7 +28,7 @@ jobs:
       - name: Verify artifact hashes
         run: cd "$RUNNER_TEMP/artifacts" && sha256sum -c SHA256SUMS
 
-      - name: Attach the four install files to the release
+      - name: Attach the install files to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -40,3 +40,30 @@ jobs:
             "$RUNNER_TEMP/artifacts/styles.css" \
             "$RUNNER_TEMP/artifacts/SHA256SUMS" \
             --clobber
+
+  release-signing:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: release-signing
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download checksums from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p signed
+          gh release download "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern SHA256SUMS \
+            --dir signed
+
+      - name: Sign checksums with Ed25519
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: node scripts/sign-checksums.mjs signed/SHA256SUMS signed/SHA256SUMS.sig
+
+      - name: Attach signature to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" signed/SHA256SUMS.sig --repo "$GITHUB_REPOSITORY" --clobber
