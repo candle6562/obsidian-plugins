@@ -61,9 +61,11 @@ export interface AugmentedCanvasSettings {
 	socraticDefaultTargetLevel: 4 | 5;
 	/** Number of questions in Socratic Lite quick comprehension checks (3-5). */
 	socraticLiteQuestionCount: number;
-	/** Default instruction sent by Ask AI when the comment box is left blank. */
+	/** Default instruction sent by Ask / Refine AI when the comment box is left blank. */
 	askAiDefaultPrompt: string;
-	/** Skip the separate preview popup inside Refine with AI & Socratic Lite modals. */
+	/** Auto-run the default prompt immediately when opening Ask / Refine AI. */
+	askRefineAutoRun: boolean;
+	/** Skip the separate preview popup inside Ask/Refine & Socratic Lite modals. */
 	skipPreviewForInteractiveModals: boolean;
 	/** Vault folder for distilled permanent notes. */
 	distillFolder: string;
@@ -143,6 +145,7 @@ export const DEFAULT_SETTINGS: AugmentedCanvasSettings = {
 	socraticDefaultTargetLevel: 4,
 	socraticLiteQuestionCount: 4,
 	askAiDefaultPrompt: DEFAULT_ASK_AI_PROMPT,
+	askRefineAutoRun: false,
 	skipPreviewForInteractiveModals: true,
 	distillFolder: "Socratic Notes",
 	// Live Margin Critic defaults: strictly opt-in and preview-gated.
@@ -172,6 +175,7 @@ const BOOLEAN_DEFAULTS = {
 	marginCriticEnabled: false,
 	marginCriticSilentBadge: true,
 	marginCriticSkipPreview: false,
+	askRefineAutoRun: false,
 	skipPreviewForInteractiveModals: true,
 } as const;
 

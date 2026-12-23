@@ -465,6 +465,9 @@
 	border-radius: 8px;
 	font-size: 13px;
 	line-height: 1.48;
+}
+
+.ac-lite-bubble-body {
 	white-space: pre-wrap;
 }
 

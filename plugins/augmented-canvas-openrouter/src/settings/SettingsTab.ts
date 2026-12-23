@@ -385,9 +385,9 @@ export class SettingsTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Ask AI default prompt (when comment left blank)")
+			.setName("Ask / Refine AI default prompt (when comment left blank)")
 			.setDesc(
-				"Used when you click Ask AI and hit Send without typing a custom comment."
+				"Used when you open Ask / Refine AI and hit Run without typing a custom comment."
 			)
 			.addTextArea((ta) => {
 				ta.inputEl.rows = 3;
@@ -398,6 +398,20 @@ export class SettingsTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				});
 			});
+
+		new Setting(containerEl)
+			.setName("Auto-run Ask / Refine AI immediately on open")
+			.setDesc(
+				"Off by default so you can add a comment first. Turn on to run your default prompt immediately as soon as the popup opens."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.askRefineAutoRun)
+					.onChange(async (value) => {
+						this.plugin.settings.askRefineAutoRun = value;
+						await this.plugin.saveSettings();
+					})
+			);
 
 		new Setting(containerEl)
 			.setName("Socratic Lite question count")

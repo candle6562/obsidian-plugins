@@ -1,7 +1,7 @@
 {
 	"id": "augmented-canvas-openrouter",
 	"name": "Augmented Canvas (OpenRouter)",
-	"version": "0.1.23",
+	"version": "0.1.24",
 	"minAppVersion": "1.1.0",
 	"description": "Obsidian Canvas with AI features over OpenRouter, with preview-before-send and zero data retention defaults.",
 	"author": "MetaCorp; OpenRouter fork maintained by candle6562",

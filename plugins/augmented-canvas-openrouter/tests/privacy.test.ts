@@ -120,7 +120,7 @@ test("C2: the plugin send path is the preview gate for every action", () => {
 		"src/actions/socratic/canvasSocratic.ts",
 		"src/actions/importer/importConversation.ts",
 		"src/actions/critic/liveMarginCritic.ts",
-		"src/modals/RefineCardModal.ts",
+		"src/modals/AskRefineModal.ts",
 		"src/modals/SocraticLiteModal.ts",
 	]) {
 		const source = readPlugin(file);

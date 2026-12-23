@@ -26,6 +26,8 @@ import { createInitialSessionState } from "../src/socratic/state.ts";
 import { createOpenRouterClient } from "../src/llm/openrouterClient.ts";
 import { PreviewGate } from "../src/privacy/preview.ts";
 import {
+	buildAskRefineFollowUpMessages,
+	buildAskRefineInitialMessages,
 	buildFollowUpRefineMessages,
 	buildInitialRefineMessages,
 	cleanRefinedOutput,
@@ -407,6 +409,7 @@ test("wiring: Margin Critic uses preview-gated pluginApi and SettingsTab exposes
 
 test("ask-ai & lite settings: defaults and clamping work safely", () => {
 	assert.match(DEFAULT_SETTINGS.askAiDefaultPrompt, /Critique.*succinct/i);
+	assert.equal(DEFAULT_SETTINGS.askRefineAutoRun, false);
 	assert.equal(DEFAULT_SETTINGS.socraticLiteQuestionCount, 4);
 	assert.equal(DEFAULT_SETTINGS.skipPreviewForInteractiveModals, true);
 
@@ -416,9 +419,20 @@ test("ask-ai & lite settings: defaults and clamping work safely", () => {
 	assert.equal(clampedHigh.socraticLiteQuestionCount, 5);
 	const emptyPrompt = resolveSettings({ askAiDefaultPrompt: "   " } as any);
 	assert.equal(emptyPrompt.askAiDefaultPrompt, DEFAULT_SETTINGS.askAiDefaultPrompt);
+	assert.equal(resolveSettings({ askRefineAutoRun: "true" as any }).askRefineAutoRun, false);
 });
 
-test("refine protocol: initial + follow-up preserves manual draft edits and cleans fences", () => {
+test("unified ask/refine protocol: supports both ask/critique and refine with follow-up edits", () => {
+	const askInit = buildAskRefineInitialMessages({
+		originalText: "Git worktree lets you check out multiple branches.",
+		mode: "ask",
+		instruction: DEFAULT_SETTINGS.askAiDefaultPrompt,
+		parentContext: "Git basics",
+	});
+	assert.equal(askInit.length, 2);
+	assert.match(askInit[0].content, /succinct/i);
+	assert.match(askInit[1].content, /Critique this note/);
+
 	const init = buildInitialRefineMessages("Git worktree lets you check out multiple branches.", "Git basics");
 	assert.equal(init.length, 2);
 	assert.match(init[0].content, /NO preamble/);
@@ -434,6 +448,14 @@ test("refine protocol: initial + follow-up preserves manual draft edits and clea
 	assert.match(follow[1].content, /keep any manual edits/);
 	assert.match(follow[1].content, /own working tree and HEAD/);
 	assert.match(follow[1].content, /branch exclusivity/);
+
+	const askFollow = buildAskRefineFollowUpMessages({
+		originalText: "Worktrees share .git.",
+		currentDraft: "Concise critique here.",
+		mode: "ask",
+		followUpInstruction: "Give a concrete failure mode.",
+	});
+	assert.match(askFollow[1].content, /concrete failure mode/);
 
 	assert.equal(
 		cleanRefinedOutput("```markdown\n## Title\nBody\n```"),
@@ -558,17 +580,23 @@ test("socratic lite sandbox e2e: 3-question popup loop -> verdict -> summary, fu
 	}
 });
 
-test("modals wiring: Ask AI, Refine with AI, and Socratic Lite route through pluginApi and wire buttons", () => {
+test("modals wiring: single AI dropdown houses Ask/Refine AI, Socratic Lite, Socratic Tutor, Critic & Guide", () => {
 	const adv = readPlugin("src/actions/canvasNodeMenuActions/advancedCanvas.ts");
-	assert.match(adv, /AskAICommentModal/);
-	assert.match(adv, /addRefineWithAIButton/);
-	assert.match(adv, /addSocraticLiteButton/);
+	assert.match(adv, /new Menu\(\)/);
+	assert.match(adv, /AskRefineModal/);
+	assert.match(adv, /SocraticLiteModal/);
+	assert.match(adv, /SocraticSessionModal/);
+	assert.match(adv, /Margin Critic: Check this card/);
+	assert.match(adv, /Quick Guide/);
 
-	const refineModal = readPlugin("src/modals/RefineCardModal.ts");
-	assert.match(refineModal, /from "\.\.\/llm\/pluginApi\.ts"/);
-	assert.doesNotMatch(refineModal, /\bfetch\(|requestUrl\(/);
+	const askRefineModal = readPlugin("src/modals/AskRefineModal.ts");
+	assert.match(askRefineModal, /from "\.\.\/llm\/pluginApi\.ts"/);
+	assert.doesNotMatch(askRefineModal, /\bfetch\(|requestUrl\(/);
 
 	const liteModal = readPlugin("src/modals/SocraticLiteModal.ts");
 	assert.match(liteModal, /from "\.\.\/llm\/pluginApi\.ts"/);
 	assert.doesNotMatch(liteModal, /\bfetch\(|requestUrl\(/);
+
+	const plugin = readPlugin("src/AugmentedCanvasPlugin.ts");
+	assert.match(plugin, /ask-refine-card/);
 });

@@ -1,7 +1,13 @@
-// Pure iterative "Refine with AI" prompt builder and output cleaner.
+// Pure unified "Ask / Refine AI" prompt builder and output cleaner.
+// Handles both:
+//   - "ask"    (critique, question, deepen, summarize, counterexample)
+//   - "refine" (in-place rewrite preserving intent & clean Markdown)
+// And supports multi-round follow-ups while preserving manual user edits.
 // Zero Obsidian imports — 100% unit-testable.
 
 import type { ChatMessage } from "../llm/openrouterClient.ts";
+
+export type AskRefineMode = "ask" | "refine";
 
 export interface RefineRound {
 	round: number;
@@ -19,53 +25,101 @@ RULES:
 - Match the language the user used (default English).
 `.trim();
 
-/**
- * Round 1: refine the card directly with no extra prompt popup needed.
- */
-export function buildInitialRefineMessages(
-	originalText: string,
-	parentContext?: string
-): ChatMessage[] {
-	const contextBlock = parentContext?.trim()
-		? `Nearby connected context (for background only — do NOT merge this into the card):\n"""\n${parentContext.trim().slice(0, 1200)}\n"""\n\n`
-		: "";
+const ASK_SYSTEM_PROMPT = `
+You respond to a user's comment or critique request on an Obsidian Canvas note card.
 
+RULES:
+- Be direct, sharp, and succinct — respond in clean Markdown with no filler or flattery.
+- Keep your answer focused and scannable so it reads cleanly as a Canvas card.
+- Match the language the user used (default English).
+`.trim();
+
+export function buildAskRefineInitialMessages(input: {
+	originalText: string;
+	mode: AskRefineMode;
+	instruction: string;
+	parentContext?: string;
+}): ChatMessage[] {
+	if (input.mode === "refine") {
+		const contextBlock = input.parentContext?.trim()
+			? `Nearby connected context (background only — do NOT merge into the card):\n"""\n${input.parentContext.trim().slice(0, 1200)}\n"""\n\n`
+			: "";
+		const extra = input.instruction.trim()
+			? `\n\nSpecific refinement focus: ${input.instruction.trim()}`
+			: "";
+		return [
+			{ role: "system", content: REFINE_SYSTEM_PROMPT },
+			{
+				role: "user",
+				content: `${contextBlock}Refine this Canvas card for clarity, precision, and conciseness:${extra}\n\n"""\n${input.originalText.trim()}\n"""`,
+			},
+		];
+	}
+
+	const contextBlock = input.parentContext?.trim()
+		? `Ancestor / connected context:\n"""\n${input.parentContext.trim().slice(0, 1600)}\n"""\n\n`
+		: "";
 	return [
-		{ role: "system", content: REFINE_SYSTEM_PROMPT },
+		{ role: "system", content: ASK_SYSTEM_PROMPT },
 		{
 			role: "user",
-			content: `${contextBlock}Refine this Canvas card for clarity, precision, and conciseness:\n\n"""\n${originalText.trim()}\n"""`,
+			content: `${contextBlock}Canvas card:\n"""\n${input.originalText.trim()}\n"""\n\nInstruction:\n${input.instruction.trim()}`,
 		},
 	];
 }
 
-/**
- * Follow-up round: uses the user's CURRENT editable draft (preserving manual
- * edits made in the textarea!) plus their follow-up instruction or question.
- */
-export function buildFollowUpRefineMessages(input: {
+export function buildAskRefineFollowUpMessages(input: {
 	originalText: string;
 	currentDraft: string;
+	mode: AskRefineMode;
 	followUpInstruction: string;
 	previousInstructions?: string[];
 }): ChatMessage[] {
 	const historyNote =
 		input.previousInstructions && input.previousInstructions.length > 0
-			? `Earlier refinement notes: ${input.previousInstructions.slice(-4).join(" -> ")}\n\n`
+			? `Earlier rounds: ${input.previousInstructions.slice(-4).join(" -> ")}\n\n`
 			: "";
 
+	const system =
+		input.mode === "refine" ? REFINE_SYSTEM_PROMPT : ASK_SYSTEM_PROMPT;
+
 	return [
-		{ role: "system", content: REFINE_SYSTEM_PROMPT },
+		{ role: "system", content: system },
 		{
 			role: "user",
 			content: [
 				`Original card:\n"""\n${input.originalText.trim().slice(0, 3000)}\n"""`,
 				`Current editable draft (keep any manual edits the user made unless their instruction changes them):\n"""\n${input.currentDraft.trim()}\n"""`,
 				`${historyNote}User's follow-up instruction / question:\n${input.followUpInstruction.trim()}`,
-				"Return ONLY the updated refined card Markdown (no preamble or outer code fence).",
+				"Return ONLY the updated Markdown text (no preamble or outer code fence).",
 			].join("\n\n"),
 		},
 	];
+}
+
+// Backwards-compatible aliases used by existing tests/callers.
+export function buildInitialRefineMessages(
+	originalText: string,
+	parentContext?: string
+): ChatMessage[] {
+	return buildAskRefineInitialMessages({
+		originalText,
+		mode: "refine",
+		instruction: "",
+		parentContext,
+	});
+}
+
+export function buildFollowUpRefineMessages(input: {
+	originalText: string;
+	currentDraft: string;
+	followUpInstruction: string;
+	previousInstructions?: string[];
+}): ChatMessage[] {
+	return buildAskRefineFollowUpMessages({
+		...input,
+		mode: "refine",
+	});
 }
 
 /**

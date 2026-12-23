@@ -4,15 +4,11 @@ import {
 	Plugin,
 	requestUrl,
 	TFolder,
-	setIcon,
-	setTooltip,
 } from "obsidian";
 import { around } from "monkey-around";
 import {
 	addAskAIButton,
-	addRefineWithAIButton,
 	addRegenerateResponse,
-	addSocraticLiteButton,
 	handleCallGPT_Question,
 } from "./actions/canvasNodeMenuActions/advancedCanvas";
 import {
@@ -23,7 +19,6 @@ import {
 import SettingsTab from "./settings/SettingsTab";
 import { CustomQuestionModal } from "./modals/CustomQuestionModal";
 import { CanvasNode } from "./obsidian/canvas-internal";
-import { handlePatchNoteMenu } from "./actions/menuPatches/noteMenuPatch";
 import { getActiveCanvas } from "./utils";
 import SystemPromptsModal from "./modals/SystemPromptsModal";
 import { createFlashcards } from "./actions/canvasNodeContextMenuActions/flashcards";
@@ -40,7 +35,7 @@ import type { TransportRequest, TransportResponse, UpdateTransport } from "./upd
 import { SocraticSessionModal } from "./modals/SocraticSessionModal";
 import { ImportConversationModal } from "./modals/ImportConversationModal";
 import { QuickGuideModal } from "./modals/QuickGuideModal";
-import { RefineCardModal } from "./modals/RefineCardModal";
+import { AskRefineModal } from "./modals/AskRefineModal";
 import { SocraticLiteModal } from "./modals/SocraticLiteModal";
 import {
 	advanceSocraticTurn,
@@ -48,7 +43,6 @@ import {
 	distillBranchToPermanentNote,
 	drillMisconceptions,
 	exportSocraticStateForNode,
-	findSocraticHubForNode,
 	resolveMisconceptionCard,
 	resumeSocraticSessionFromState,
 	spawnConvergingBossNode,
@@ -57,8 +51,6 @@ import {
 	startSocraticSession,
 } from "./actions/socratic/canvasSocratic";
 import { importConversationToCanvas } from "./actions/importer/importConversation";
-import { isSocraticHubText } from "./socratic/state.ts";
-import { readNodeContent } from "./obsidian/fileUtil";
 import {
 	configureCardDecorations,
 	installCanvasBadgeSync,
@@ -327,7 +319,7 @@ export default class AugmentedCanvasPlugin extends Plugin {
 
 	patchCanvasMenu() {
 		const app = this.app;
-		const settings = this.settings;
+		const plugin = this;
 
 		const patchMenu = () => {
 			const canvasView = this.app.workspace
@@ -369,167 +361,17 @@ export default class AugmentedCanvasPlugin extends Plugin {
 							selectedNode.from
 						) {
 							if (!selectedNode.unknownData.isGenerated) return;
-							addRegenerateResponse(app, settings, this.menuEl);
+							addRegenerateResponse(app, plugin.settings, this.menuEl);
 						} else {
-							// Explicitly selected node: the only context the send path reads.
-							addAskAIButton(app, settings, this.menuEl);
-							addRefineWithAIButton(app, settings, this.menuEl);
-							addSocraticLiteButton(app, settings, this.menuEl);
-
-							const buttonEl_AskQuestion = createEl(
-								"button",
-								"clickable-icon gpt-menu-item"
-							);
-							setTooltip(
-								buttonEl_AskQuestion,
-								"Ask question with AI",
-								{ placement: "top" }
-							);
-							setIcon(buttonEl_AskQuestion, "lucide-help-circle");
-							this.menuEl.appendChild(buttonEl_AskQuestion);
-							buttonEl_AskQuestion.addEventListener(
-								"click",
-								() => {
-									new CustomQuestionModal(
-										app,
-										(question2: string) => {
-											handleCallGPT_Question(
-												app,
-												settings,
-												<CanvasNode>(
-													Array.from(
-														this.canvas.selection
-													)?.first()!
-												),
-												question2
-											);
-										}
-									).open();
-								}
-							);
-
-							const buttonEl_AIQuestions = createEl(
-								"button",
-								"clickable-icon gpt-menu-item"
-							);
-							setTooltip(
-								buttonEl_AIQuestions,
-								"AI generated questions",
-								{ placement: "top" }
-							);
-							setIcon(
-								buttonEl_AIQuestions,
-								"lucide-file-question"
-							);
-							this.menuEl.appendChild(buttonEl_AIQuestions);
-							buttonEl_AIQuestions.addEventListener("click", () =>
-								handlePatchNoteMenu(
-									buttonEl_AIQuestions,
-									this.menuEl,
-									{
-										app,
-										settings,
-										canvas: this.canvas,
-									}
-								)
-							);
-
-							const nodeData: any =
-								(selectedNode as unknown as CanvasNode).getData?.() || {};
-							const socraticRole = nodeData.socratic_role;
-
-							if (
-								socraticRole === "tutor-turn" ||
-								socraticRole === "subskill" ||
-								socraticRole === "imported-turn"
-							) {
-								const buttonEl_Reply = createEl(
-									"button",
-									"clickable-icon gpt-menu-item"
-								);
-								setTooltip(
-									buttonEl_Reply,
-									"Socratic: Spawn answer card",
-									{ placement: "top" }
-								);
-								setIcon(
-									buttonEl_Reply,
-									"lucide-message-square-plus"
-								);
-								this.menuEl.appendChild(buttonEl_Reply);
-								buttonEl_Reply.addEventListener("click", () => {
-									const node = Array.from(
-										this.canvas.selection
-									)?.first() as CanvasNode | undefined;
-									if (node) spawnSocraticAnswerCard(app, node);
-								});
-							}
-
-							const buttonEl_Socratic = createEl(
-								"button",
-								"clickable-icon gpt-menu-item"
-							);
-							setTooltip(
-								buttonEl_Socratic,
-								socraticRole ||
-									isSocraticHubText(
-										(selectedNode as unknown as CanvasNode).text || ""
-									)
-									? "Socratic Tutor: Evaluate / next question"
-									: "Socratic Tutor: Start or advance",
-								{ placement: "top" }
-							);
-							setIcon(buttonEl_Socratic, "lucide-graduation-cap");
-							this.menuEl.appendChild(buttonEl_Socratic);
-							buttonEl_Socratic.addEventListener(
-								"click",
-								async () => {
-									const node = Array.from(
-										this.canvas.selection
-									)?.first() as CanvasNode | undefined;
-									if (!node) return;
-									const existing =
-										await findSocraticHubForNode(node);
-									if (existing) {
-										await advanceSocraticTurn(
-											app,
-											settings,
-											node
-										);
-										return;
-									}
-									const text =
-										(await readNodeContent(node))?.trim() ||
-										"";
-									const firstLine = text
-										.split(/\r?\n/)[0]
-										?.replace(/^#+\s*/, "")
-										.slice(0, 80);
-									new SocraticSessionModal(app, {
-										defaultTopic: firstLine,
-										onSubmit: (res) => {
-											if (res.kind === "start") {
-												startSocraticSession(
-													app,
-													settings,
-													{
-														topic: res.topic,
-														targetLevel:
-															res.targetLevel,
-														seedNode: node,
-													}
-												);
-											} else {
-												resumeSocraticSessionFromState(
-													app,
-													settings,
-													res.stateText
-												);
-											}
-										},
-									}).open();
-								}
-							);
+							// Single unified AI dropdown on the selected card toolbar.
+							addAskAIButton(app, plugin.settings, this.menuEl, {
+								onCheckMarginCritic: (canvas, node) => {
+									void plugin.marginCritic.evaluateNode(canvas, node, {
+										manual: true,
+									});
+								},
+								onOpenGuide: () => plugin.openQuickGuide(),
+							});
 						}
 						return result;
 					},
@@ -584,16 +426,33 @@ export default class AugmentedCanvasPlugin extends Plugin {
 
 				menu.addSeparator();
 				menu.addItem((item) => {
-					item.setTitle("Refine with AI (in popup)")
+					item.setTitle("Ask / Refine AI (popup)")
+						.setIcon("lucide-sparkles")
+						.onClick(() => {
+							const canvas = getActiveCanvas(this.app);
+							if (canvas) {
+								new AskRefineModal(
+									this.app,
+									this.settings,
+									canvas,
+									targetNode,
+									{ initialMode: "ask" }
+								).open();
+							}
+						});
+				});
+				menu.addItem((item) => {
+					item.setTitle("Refine card immediately (popup)")
 						.setIcon("lucide-wand-2")
 						.onClick(() => {
 							const canvas = getActiveCanvas(this.app);
 							if (canvas) {
-								new RefineCardModal(
+								new AskRefineModal(
 									this.app,
-									settings,
+									this.settings,
 									canvas,
-									targetNode
+									targetNode,
+									{ initialMode: "refine", autoRun: true }
 								).open();
 							}
 						});
@@ -897,13 +756,42 @@ export default class AugmentedCanvasPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: "refine-card-with-ai",
-			name: "Refine selected card with AI (interactive popup)",
+			id: "ask-refine-card",
+			name: "Ask / Refine AI on selected card (unified popup)",
 			checkCallback: (checking: boolean) => {
 				const canvas = getActiveCanvas(app);
 				if (checking) return !!canvas && canvas.selection?.size === 1;
 				const node = Array.from(canvas!.selection)[0] as CanvasNode;
-				new RefineCardModal(app, this.settings, canvas!, node).open();
+				new AskRefineModal(app, this.settings, canvas!, node, {
+					initialMode: "ask",
+				}).open();
+			},
+		});
+
+		this.addCommand({
+			id: "refine-card-with-ai",
+			name: "Refine selected card immediately (unified popup)",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				new AskRefineModal(app, this.settings, canvas!, node, {
+					initialMode: "refine",
+					autoRun: true,
+				}).open();
+			},
+		});
+
+		this.addCommand({
+			id: "ask-question-stream-card",
+			name: "Ask question directly onto a new Canvas card",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				new CustomQuestionModal(app, (q: string) => {
+					void handleCallGPT_Question(app, this.settings, node, q);
+				}).open();
 			},
 		});
 

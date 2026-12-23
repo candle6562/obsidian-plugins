@@ -32,18 +32,18 @@ export class QuickGuideModal extends Modal {
 			}
 		};
 
-		addSection("1. Fast Card Workflows (Zero Board Clutter)", [
+		addSection("1. Single AI Dropdown (Sparkles Icon on Any Card)", [
 			[
-				"Ask AI (sparkles)",
-				"Add an optional comment before sending (leave blank for the default succinct critique). Outgoing context preview appears inline in the same popup.",
+				"Ask / Refine AI",
+				"One unified popup: leave blank + Run for a succinct critique, click Refine card to rewrite immediately, or type any comment. Edit the response directly, run follow-up rounds, then Create as New Card or Replace Original Card.",
 			],
 			[
-				"Refine with AI (wand)",
-				"Immediately refines the card in an editable popup — edit the draft directly, ask follow-up refinement rounds, undo rounds, then Apply to Card or Create as New Card.",
+				"Socratic Lite (3–5 Q popup)",
+				"Runs a tight comprehension check strictly on that card inside a popup. At the end, pick Update Original Card, Attach Summary Card, Attach Full Q&A Card, or Close cleanly.",
 			],
 			[
-				"Socratic Lite (lightning bolt)",
-				"Runs a tight 3–5 question comprehension check strictly on that card inside a popup. At the end, choose Update Original Card, Attach Summary Card, Attach Full Q&A Card, or Close cleanly.",
+				"Everything else in one menu",
+				"Full Socratic Tutor, Margin Critic check, AI generated questions, Create flashcards, and this Quick Guide all live cleanly under the single sparkles dropdown.",
 			],
 		]);
 
