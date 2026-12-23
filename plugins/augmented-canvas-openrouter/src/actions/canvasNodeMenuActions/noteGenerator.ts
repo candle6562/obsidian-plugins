@@ -103,7 +103,10 @@ export function noteGenerator(
 		});
 	};
 
-	const generateNote = async (question?: string) => {
+	const generateNote = async (
+		question?: string,
+		options: { edgeLabel?: string; skipPreview?: boolean } = {}
+	) => {
 		if (!canCallAI()) return;
 
 		logDebug("Creating AI note");
@@ -150,7 +153,7 @@ export function noteGenerator(
 					color: assistantColor,
 					chat_role: "assistant",
 				},
-				question
+				options.edgeLabel ?? question
 			);
 		} else {
 			created = toNode;
@@ -194,7 +197,8 @@ export function noteGenerator(
 						newText = created.text + delta;
 					}
 					created.setText(newText);
-				}
+				},
+				{ skipPreview: options.skipPreview }
 			);
 
 			if (!sent) {

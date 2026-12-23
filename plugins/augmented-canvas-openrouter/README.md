@@ -15,8 +15,9 @@ plugins can be installed side by side without overwriting each other.
 
 ## What it does
 
-- Ask AI on one selected canvas note: the note and its ancestor notes are the
-  context; the answer is streamed into a new note under it.
+- **Ask AI** on one selected canvas note: opens a single comment + inline preview popup (leave blank to run a succinct critique by default, or type your own instruction) and streams the response into a new card.
+- **Refine with AI**: immediately opens an interactive popup with an editable refined version of the selected card; ask follow-up refinement rounds until you're happy, then **Apply to Card** (or **Create as New Card**).
+- **Socratic Lite (quick 3–5 Q popup check)**: runs a condensed single-topic comprehension check strictly on the selected card inside a popup (no 7-subskill tree clutter), then lets you **Update Original Card**, **Attach Summary Card**, **Attach Full Q&A Card**, or close cleanly.
 - Ask a question about the selected note, or generate follow-up questions.
 - Create flashcards from a note (Spaced Repetition format).
 - Run a system prompt on a folder (opt-in, off by default).

@@ -1,9 +1,12 @@
-import { App, setIcon, setTooltip } from "obsidian";
+import { App, Notice, setIcon, setTooltip } from "obsidian";
 import { noteGenerator } from "./noteGenerator";
 import { AugmentedCanvasSettings } from "../../settings/AugmentedCanvasSettings";
 import { CanvasNode } from "../../obsidian/canvas-internal";
 import { sendNonStreaming } from "../../llm/pluginApi.ts";
 import { getActiveCanvas, getActiveCanvasNodes } from "src/utils";
+import { AskAICommentModal } from "../../modals/AskAICommentModal";
+import { RefineCardModal } from "../../modals/RefineCardModal";
+import { SocraticLiteModal } from "../../modals/SocraticLiteModal";
 
 const SYSTEM_PROMPT_QUESTIONS = `
 You must respond in this JSON format: {
@@ -18,16 +21,92 @@ export const addAskAIButton = async (
 	menuEl: HTMLElement
 ) => {
 	const buttonEl_AskAI = createEl("button", "clickable-icon gpt-menu-item");
-	setTooltip(buttonEl_AskAI, "Ask AI", {
+	setTooltip(buttonEl_AskAI, "Ask AI (comment or succinct critique)", {
 		placement: "top",
 	});
 	setIcon(buttonEl_AskAI, "lucide-sparkles");
 	menuEl.appendChild(buttonEl_AskAI);
 
 	buttonEl_AskAI.addEventListener("click", async () => {
-		const { generateNote } = noteGenerator(app, settings);
+		const canvas = getActiveCanvas(app);
+		const nodes = getActiveCanvasNodes(app);
+		const selectedNode = nodes?.[0];
+		if (!canvas || !selectedNode) return;
+		if (!settings.apiKey?.trim()) {
+			new Notice("Please set your OpenRouter API key in the plugin settings");
+			return;
+		}
 
-		await generateNote();
+		await canvas.requestSave();
+		const { buildMessages, generateNote } = noteGenerator(
+			app,
+			settings,
+			selectedNode
+		);
+		const baseBuilt = await buildMessages(selectedNode);
+
+		new AskAICommentModal(app, {
+			settings,
+			buildOutgoingMessages: (prompt) => [
+				...baseBuilt.messages,
+				{ role: "user", content: prompt },
+			],
+			onConfirm: async (result) => {
+				// Preview was already shown inline inside AskAICommentModal.
+				await generateNote(result.prompt, {
+					edgeLabel: result.edgeLabel,
+					skipPreview: true,
+				});
+			},
+		}).open();
+	});
+};
+
+export const addRefineWithAIButton = (
+	app: App,
+	settings: AugmentedCanvasSettings,
+	menuEl: HTMLElement
+) => {
+	const btn = createEl("button", "clickable-icon gpt-menu-item");
+	setTooltip(btn, "Refine with AI (edit & iterate in popup)", {
+		placement: "top",
+	});
+	setIcon(btn, "lucide-wand-2");
+	menuEl.appendChild(btn);
+
+	btn.addEventListener("click", () => {
+		const canvas = getActiveCanvas(app);
+		const node = getActiveCanvasNodes(app)?.[0];
+		if (!canvas || !node) return;
+		if (!settings.apiKey?.trim()) {
+			new Notice("Please set your OpenRouter API key in the plugin settings");
+			return;
+		}
+		new RefineCardModal(app, settings, canvas, node).open();
+	});
+};
+
+export const addSocraticLiteButton = (
+	app: App,
+	settings: AugmentedCanvasSettings,
+	menuEl: HTMLElement
+) => {
+	const btn = createEl("button", "clickable-icon gpt-menu-item");
+	setTooltip(btn, "Socratic Lite (quick 3–5 Q check in popup)", {
+		placement: "top",
+	});
+	setIcon(btn, "lucide-zap");
+	menuEl.appendChild(btn);
+
+	btn.addEventListener("click", () => {
+		const canvas = getActiveCanvas(app);
+		const node = getActiveCanvasNodes(app)?.[0];
+		if (!canvas || !node) return;
+		if (!settings.apiKey?.trim()) {
+			new Notice("Please set your OpenRouter API key in the plugin settings");
+			return;
+		}
+		new SocraticLiteModal(app, settings, canvas, node).open();
 	});
 };
 

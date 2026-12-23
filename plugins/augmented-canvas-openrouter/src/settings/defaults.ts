@@ -59,6 +59,12 @@ export interface AugmentedCanvasSettings {
 	socraticDistillToNote: boolean;
 	/** Default Socratic mastery target (4 = independent, 5 = full mastery). */
 	socraticDefaultTargetLevel: 4 | 5;
+	/** Number of questions in Socratic Lite quick comprehension checks (3-5). */
+	socraticLiteQuestionCount: number;
+	/** Default instruction sent by Ask AI when the comment box is left blank. */
+	askAiDefaultPrompt: string;
+	/** Skip the separate preview popup inside Refine with AI & Socratic Lite modals. */
+	skipPreviewForInteractiveModals: boolean;
 	/** Vault folder for distilled permanent notes. */
 	distillFolder: string;
 	/** Opt-in: enable Live Margin Critic on new/edited cards by default. */
@@ -103,6 +109,9 @@ These questions must be opened questions.
 Priories questions that connect different topics together.
 `.trim();
 
+export const DEFAULT_ASK_AI_PROMPT =
+	"Critique this note concisely — point out any flaws, gaps, or sharper ways to frame it. Keep the response succinct.";
+
 export const DEFAULT_SETTINGS: AugmentedCanvasSettings = {
 	apiKey: "",
 	baseUrl: OPENROUTER_DEFAULT_BASE_URL,
@@ -132,6 +141,9 @@ export const DEFAULT_SETTINGS: AugmentedCanvasSettings = {
 	socraticBossNode: true,
 	socraticDistillToNote: true,
 	socraticDefaultTargetLevel: 4,
+	socraticLiteQuestionCount: 4,
+	askAiDefaultPrompt: DEFAULT_ASK_AI_PROMPT,
+	skipPreviewForInteractiveModals: true,
 	distillFolder: "Socratic Notes",
 	// Live Margin Critic defaults: strictly opt-in and preview-gated.
 	marginCriticEnabled: false,
@@ -160,6 +172,7 @@ const BOOLEAN_DEFAULTS = {
 	marginCriticEnabled: false,
 	marginCriticSilentBadge: true,
 	marginCriticSkipPreview: false,
+	skipPreviewForInteractiveModals: true,
 } as const;
 
 const VALID_CRITIC_MODES = new Set<MarginCriticMode>([
@@ -219,6 +232,13 @@ export function resolveSettings(
 	);
 	merged.socraticDefaultTargetLevel =
 		Number(data.socraticDefaultTargetLevel) === 5 ? 5 : 4;
+	const liteCount = Number(data.socraticLiteQuestionCount);
+	merged.socraticLiteQuestionCount = Number.isFinite(liteCount)
+		? Math.max(3, Math.min(5, Math.round(liteCount)))
+		: DEFAULT_SETTINGS.socraticLiteQuestionCount;
+	if (typeof data.askAiDefaultPrompt !== "string" || !data.askAiDefaultPrompt.trim()) {
+		merged.askAiDefaultPrompt = DEFAULT_ASK_AI_PROMPT;
+	}
 	merged.marginCriticMode = VALID_CRITIC_MODES.has(
 		data.marginCriticMode as MarginCriticMode
 	)

@@ -10,7 +10,9 @@ import {
 import { around } from "monkey-around";
 import {
 	addAskAIButton,
+	addRefineWithAIButton,
 	addRegenerateResponse,
+	addSocraticLiteButton,
 	handleCallGPT_Question,
 } from "./actions/canvasNodeMenuActions/advancedCanvas";
 import {
@@ -38,6 +40,8 @@ import type { TransportRequest, TransportResponse, UpdateTransport } from "./upd
 import { SocraticSessionModal } from "./modals/SocraticSessionModal";
 import { ImportConversationModal } from "./modals/ImportConversationModal";
 import { QuickGuideModal } from "./modals/QuickGuideModal";
+import { RefineCardModal } from "./modals/RefineCardModal";
+import { SocraticLiteModal } from "./modals/SocraticLiteModal";
 import {
 	advanceSocraticTurn,
 	answerTangentCard,
@@ -369,6 +373,8 @@ export default class AugmentedCanvasPlugin extends Plugin {
 						} else {
 							// Explicitly selected node: the only context the send path reads.
 							addAskAIButton(app, settings, this.menuEl);
+							addRefineWithAIButton(app, settings, this.menuEl);
+							addSocraticLiteButton(app, settings, this.menuEl);
 
 							const buttonEl_AskQuestion = createEl(
 								"button",
@@ -577,6 +583,36 @@ export default class AugmentedCanvasPlugin extends Plugin {
 				if (!targetNode) return;
 
 				menu.addSeparator();
+				menu.addItem((item) => {
+					item.setTitle("Refine with AI (in popup)")
+						.setIcon("lucide-wand-2")
+						.onClick(() => {
+							const canvas = getActiveCanvas(this.app);
+							if (canvas) {
+								new RefineCardModal(
+									this.app,
+									settings,
+									canvas,
+									targetNode
+								).open();
+							}
+						});
+				});
+				menu.addItem((item) => {
+					item.setTitle("Socratic Lite: Quick check (in popup)")
+						.setIcon("lucide-zap")
+						.onClick(() => {
+							const canvas = getActiveCanvas(this.app);
+							if (canvas) {
+								new SocraticLiteModal(
+									this.app,
+									settings,
+									canvas,
+									targetNode
+								).open();
+							}
+						});
+				});
 				menu.addItem((item) => {
 					item.setTitle("Socratic Tutor: Evaluate / next question")
 						.setIcon("lucide-graduation-cap")
@@ -857,6 +893,28 @@ export default class AugmentedCanvasPlugin extends Plugin {
 				if (checking) return !!canvas && canvas.selection?.size === 1;
 				const node = Array.from(canvas!.selection)[0] as CanvasNode;
 				this.marginCritic.evaluateNode(canvas!, node, { manual: true });
+			},
+		});
+
+		this.addCommand({
+			id: "refine-card-with-ai",
+			name: "Refine selected card with AI (interactive popup)",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				new RefineCardModal(app, this.settings, canvas!, node).open();
+			},
+		});
+
+		this.addCommand({
+			id: "socratic-lite-check",
+			name: "Socratic Lite: Quick comprehension check on selected card (popup)",
+			checkCallback: (checking: boolean) => {
+				const canvas = getActiveCanvas(app);
+				if (checking) return !!canvas && canvas.selection?.size === 1;
+				const node = Array.from(canvas!.selection)[0] as CanvasNode;
+				new SocraticLiteModal(app, this.settings, canvas!, node).open();
 			},
 		});
 

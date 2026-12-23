@@ -32,7 +32,22 @@ export class QuickGuideModal extends Modal {
 			}
 		};
 
-		addSection("1. Socratic Tutor (Live Skill Tree)", [
+		addSection("1. Fast Card Workflows (Zero Board Clutter)", [
+			[
+				"Ask AI (sparkles)",
+				"Add an optional comment before sending (leave blank for the default succinct critique). Outgoing context preview appears inline in the same popup.",
+			],
+			[
+				"Refine with AI (wand)",
+				"Immediately refines the card in an editable popup — edit the draft directly, ask follow-up refinement rounds, undo rounds, then Apply to Card or Create as New Card.",
+			],
+			[
+				"Socratic Lite (lightning bolt)",
+				"Runs a tight 3–5 question comprehension check strictly on that card inside a popup. At the end, choose Update Original Card, Attach Summary Card, Attach Full Q&A Card, or Close cleanly.",
+			],
+		]);
+
+		addSection("2. Full Socratic Tutor (Live Skill Tree)", [
 			[
 				"Start or resume",
 				"Command Palette → Socratic Tutor: Start or resume session (or click the graduation-cap icon on any card). Works with Jane Street's CLI save-state / resume-from blocks too.",

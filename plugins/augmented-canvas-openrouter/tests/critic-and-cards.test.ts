@@ -25,6 +25,20 @@ import {
 import { createInitialSessionState } from "../src/socratic/state.ts";
 import { createOpenRouterClient } from "../src/llm/openrouterClient.ts";
 import { PreviewGate } from "../src/privacy/preview.ts";
+import {
+	buildFollowUpRefineMessages,
+	buildInitialRefineMessages,
+	cleanRefinedOutput,
+} from "../src/refine/refineProtocol.ts";
+import {
+	badgeForLiteVerdict,
+	buildSocraticLiteStartMessages,
+	buildSocraticLiteTurnMessages,
+	createSocraticLiteState,
+	formatLiteFullSessionCard,
+	formatLiteSummaryCard,
+	parseSocraticLiteResponse,
+} from "../src/socratic/liteProtocol.ts";
 import { readPlugin } from "./helpers.ts";
 
 test("settings: Socratic & Margin Critic defaults are safe and resist malformed data", () => {
@@ -383,8 +397,178 @@ test("wiring: Margin Critic uses preview-gated pluginApi and SettingsTab exposes
 		"socratic-tutor-distill-branch",
 		"margin-critic-toggle",
 		"margin-critic-check-card",
+		"refine-card-with-ai",
+		"socratic-lite-check",
 		"open-quick-guide",
 	]) {
 		assert.ok(plugin.includes(cmd), `Plugin missing command: ${cmd}`);
 	}
+});
+
+test("ask-ai & lite settings: defaults and clamping work safely", () => {
+	assert.match(DEFAULT_SETTINGS.askAiDefaultPrompt, /Critique.*succinct/i);
+	assert.equal(DEFAULT_SETTINGS.socraticLiteQuestionCount, 4);
+	assert.equal(DEFAULT_SETTINGS.skipPreviewForInteractiveModals, true);
+
+	const clampedLow = resolveSettings({ socraticLiteQuestionCount: 1 } as any);
+	assert.equal(clampedLow.socraticLiteQuestionCount, 3);
+	const clampedHigh = resolveSettings({ socraticLiteQuestionCount: 99 } as any);
+	assert.equal(clampedHigh.socraticLiteQuestionCount, 5);
+	const emptyPrompt = resolveSettings({ askAiDefaultPrompt: "   " } as any);
+	assert.equal(emptyPrompt.askAiDefaultPrompt, DEFAULT_SETTINGS.askAiDefaultPrompt);
+});
+
+test("refine protocol: initial + follow-up preserves manual draft edits and cleans fences", () => {
+	const init = buildInitialRefineMessages("Git worktree lets you check out multiple branches.", "Git basics");
+	assert.equal(init.length, 2);
+	assert.match(init[0].content, /NO preamble/);
+	assert.match(init[1].content, /Git worktree/);
+	assert.match(init[1].content, /Git basics/);
+
+	const follow = buildFollowUpRefineMessages({
+		originalText: "Git worktree lets you check out multiple branches.",
+		currentDraft: "## Git Worktree\nEach worktree has its own working tree and HEAD.",
+		followUpInstruction: "Add one sentence on the branch exclusivity rule.",
+		previousInstructions: ["Make concise"],
+	});
+	assert.match(follow[1].content, /keep any manual edits/);
+	assert.match(follow[1].content, /own working tree and HEAD/);
+	assert.match(follow[1].content, /branch exclusivity/);
+
+	assert.equal(
+		cleanRefinedOutput("```markdown\n## Title\nBody\n```"),
+		"## Title\nBody"
+	);
+	assert.equal(cleanRefinedOutput("Plain body"), "Plain body");
+});
+
+test("socratic lite sandbox e2e: 3-question popup loop -> verdict -> summary, full Q&A, and updated note", async () => {
+	let calls = 0;
+	const replies = [
+		{
+			done: false,
+			question: "In your own words, what is shared between two git worktrees and what is separate?",
+			tag: "Core mechanism",
+		},
+		{
+			done: false,
+			feedback: "Spot on — object store and refs are shared while working tree and index are separate.",
+			question: "What happens if you try to check out `main` in a second worktree while `main` is already checked out in the first?",
+			tag: "Edge case",
+		},
+		{
+			done: true,
+			verdict: {
+				status: "solid",
+				headline: "Strong grasp of worktrees",
+				nailed: [
+					"Distinguished shared .git objects from per-worktree index/HEAD",
+					"Explained branch checkout exclusivity",
+				],
+				gaps: ["Mentioned `git worktree prune` for deleted folders"],
+				takeaway: "Worktrees share one repo database while isolating working trees and branches.",
+				suggestedUpdatedNote:
+					"## Git Worktrees\n\n- **Shared:** object store, refs, remotes.\n- **Isolated per worktree:** working directory, staging index, HEAD.\n- **Rule:** a branch cannot be checked out in two worktrees at once (use detached HEAD or a new branch).",
+			},
+		},
+	];
+
+	const server = http.createServer((req, res) => {
+		let body = "";
+		req.on("data", (c) => (body += c));
+		req.on("end", () => {
+			const payload = replies[Math.min(calls, replies.length - 1)];
+			calls += 1;
+			res.writeHead(200, { "Content-Type": "application/json" });
+			res.end(
+				JSON.stringify({
+					choices: [{ message: { content: JSON.stringify(payload) } }],
+				})
+			);
+		});
+	});
+
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const addr = server.address() as { port: number };
+	const baseUrl = `http://127.0.0.1:${addr.port}/v1`;
+
+	try {
+		const client = createOpenRouterClient({
+			apiKey: "sk-or-v1-test-lite-key",
+			baseUrl,
+			model: "deepseek/deepseek-v4.1-flash-1214",
+			requestUrl: async (spec) => {
+				const r = await fetch(spec.url, {
+					method: spec.method,
+					headers: spec.headers,
+					body: spec.body,
+				});
+				return { status: r.status, text: await r.text() };
+			},
+		});
+
+		const state = createSocraticLiteState(
+			"## Git Worktrees\nWorktrees let you work on multiple branches simultaneously without cloning.",
+			3
+		);
+		assert.equal(state.topic, "Git Worktrees");
+		assert.equal(state.maxQuestions, 3);
+
+		// Q1
+		const m1 = buildSocraticLiteStartMessages(state);
+		const r1 = await client.getResponse(m1, { isJSON: true });
+		const p1 = parseSocraticLiteResponse(r1.text, r1.json, state.originalCardText);
+		assert.equal(p1.done, false);
+		state.questionsAsked = 1;
+		state.turns.push({ role: "tutor", text: p1.question!, tag: p1.tag });
+
+		// Q2
+		state.turns.push({ role: "user", text: "Object DB is shared, working tree & index are separate." });
+		const m2 = buildSocraticLiteTurnMessages(state, { userAnswer: "Object DB is shared, working tree & index are separate." });
+		const r2 = await client.getResponse(m2, { isJSON: true });
+		const p2 = parseSocraticLiteResponse(r2.text, r2.json, state.originalCardText);
+		assert.equal(p2.done, false);
+		state.questionsAsked = 2;
+		state.turns.push({ role: "tutor", text: p2.question!, tag: p2.tag });
+
+		// Wrap up / Final verdict
+		state.turns.push({ role: "user", text: "Git refuses to prevent conflicting updates to the same branch ref." });
+		const m3 = buildSocraticLiteTurnMessages(state, {
+			userAnswer: "Git refuses to prevent conflicting updates to the same branch ref.",
+			action: "wrap-up",
+		});
+		const r3 = await client.getResponse(m3, { isJSON: true });
+		const p3 = parseSocraticLiteResponse(r3.text, r3.json, state.originalCardText);
+		assert.equal(p3.done, true);
+		assert.ok(p3.verdict);
+		state.completed = true;
+		state.verdict = p3.verdict;
+
+		assert.equal(badgeForLiteVerdict(state.verdict.status).label, "✓ Solid");
+		const summaryCard = formatLiteSummaryCard(state);
+		assert.match(summaryCard, /Socratic Lite: Git Worktrees/);
+		assert.match(summaryCard, /Strong grasp of worktrees/);
+		const fullCard = formatLiteFullSessionCard(state);
+		assert.match(fullCard, /Session Q&A/);
+		assert.match(fullCard, /Object DB is shared/);
+		assert.match(state.verdict.suggestedUpdatedNote, /branch cannot be checked out in two worktrees/);
+		assert.equal(calls, 3);
+	} finally {
+		await new Promise<void>((resolve) => server.close(() => resolve()));
+	}
+});
+
+test("modals wiring: Ask AI, Refine with AI, and Socratic Lite route through pluginApi and wire buttons", () => {
+	const adv = readPlugin("src/actions/canvasNodeMenuActions/advancedCanvas.ts");
+	assert.match(adv, /AskAICommentModal/);
+	assert.match(adv, /addRefineWithAIButton/);
+	assert.match(adv, /addSocraticLiteButton/);
+
+	const refineModal = readPlugin("src/modals/RefineCardModal.ts");
+	assert.match(refineModal, /from "\.\.\/llm\/pluginApi\.ts"/);
+	assert.doesNotMatch(refineModal, /\bfetch\(|requestUrl\(/);
+
+	const liteModal = readPlugin("src/modals/SocraticLiteModal.ts");
+	assert.match(liteModal, /from "\.\.\/llm\/pluginApi\.ts"/);
+	assert.doesNotMatch(liteModal, /\bfetch\(|requestUrl\(/);
 });

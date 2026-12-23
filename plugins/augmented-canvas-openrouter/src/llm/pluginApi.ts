@@ -69,15 +69,23 @@ export async function sendNonStreaming(
 	app: App,
 	settings: AugmentedCanvasSettings,
 	messages: ChatMessage[],
-	options: { isJSON?: boolean } = {}
+	options: { isJSON?: boolean; skipPreview?: boolean } = {}
 ): Promise<{ text: string; json?: any }> {
 	if (!settings.apiKey?.trim()) missingKey();
 	const client = clientFor(settings);
 	let response: { text: string; json?: any } | undefined;
-	const sent = await sendWithPreview(app, settings, messages, async () => {
-		const result = await client.getResponse(messages, options);
-		response = { text: result.text, json: result.json };
-	});
+	const effectiveSettings = options.skipPreview
+		? { ...settings, previewContext: false }
+		: settings;
+	const sent = await sendWithPreview(
+		app,
+		effectiveSettings,
+		messages,
+		async () => {
+			const result = await client.getResponse(messages, options);
+			response = { text: result.text, json: result.json };
+		}
+	);
 	if (!sent || !response) throw new Error("Send cancelled");
 	return response;
 }
@@ -87,11 +95,15 @@ export async function streamResponse(
 	app: App,
 	settings: AugmentedCanvasSettings,
 	messages: ChatMessage[],
-	onDelta: (delta: string) => void
+	onDelta: (delta: string) => void,
+	options: { skipPreview?: boolean } = {}
 ): Promise<boolean> {
 	if (!settings.apiKey?.trim()) missingKey();
 	const client = clientFor(settings);
-	return sendWithPreview(app, settings, messages, async () => {
+	const effectiveSettings = options.skipPreview
+		? { ...settings, previewContext: false }
+		: settings;
+	return sendWithPreview(app, effectiveSettings, messages, async () => {
 		await client.streamResponse(messages, { onDelta });
 	});
 }

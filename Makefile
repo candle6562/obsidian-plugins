@@ -38,7 +38,7 @@ test-importer:
 	$(RUN) --min 9 $(PLUGIN)/tests/importer.test.ts
 
 test-critic-and-cards:
-	$(RUN) --min 7 $(PLUGIN)/tests/critic-and-cards.test.ts
+	$(RUN) --min 11 $(PLUGIN)/tests/critic-and-cards.test.ts
 
 build:
 	cd $(PLUGIN) && npm ci --ignore-scripts && npm run build

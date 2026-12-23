@@ -385,6 +385,55 @@ export class SettingsTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName("Ask AI default prompt (when comment left blank)")
+			.setDesc(
+				"Used when you click Ask AI and hit Send without typing a custom comment."
+			)
+			.addTextArea((ta) => {
+				ta.inputEl.rows = 3;
+				ta.inputEl.addClass("augmented-canvas-settings-prompt");
+				ta.setValue(this.plugin.settings.askAiDefaultPrompt);
+				ta.onChange(async (value) => {
+					this.plugin.settings.askAiDefaultPrompt = value;
+					await this.plugin.saveSettings();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName("Socratic Lite question count")
+			.setDesc(
+				"How many questions Socratic Lite asks in the popup comprehension check (3–5)."
+			)
+			.addDropdown((dd) =>
+				dd
+					.addOption("3", "3 questions (fastest)")
+					.addOption("4", "4 questions (default)")
+					.addOption("5", "5 questions (thorough)")
+					.setValue(String(this.plugin.settings.socraticLiteQuestionCount))
+					.onChange(async (value) => {
+						const num = parseInt(value, 10);
+						if (num >= 3 && num <= 5) {
+							this.plugin.settings.socraticLiteQuestionCount = num;
+							await this.plugin.saveSettings();
+						}
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Run Refine with AI & Socratic Lite immediately without extra preview popup")
+			.setDesc(
+				"On by default so clicking Refine with AI or answering in Socratic Lite flows cleanly in one popup. Turn off to confirm every turn in a separate preview modal."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.skipPreviewForInteractiveModals)
+					.onChange(async (value) => {
+						this.plugin.settings.skipPreviewForInteractiveModals = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
 			.setName("Mastery Heatmap colors (0–5)")
 			.setDesc(
 				"Color-code Socratic subskill branch cards by mastery level (neutral → red → orange → yellow → cyan → green) so zooming out reveals weak vs. fluent branches."
